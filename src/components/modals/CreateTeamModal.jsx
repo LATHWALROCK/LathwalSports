@@ -1,28 +1,26 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { toast } from "react-hot-toast";
 import { useSports } from "../../context/SportsContext";
 import { apiConnector } from "../../services/apiConnector";
 import { teamEndpoints } from "../../services/apis";
 import { fileToDataUrl } from "../../utils/helpers";
+import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
 import Picklist from "../Picklist";
 import Logo from "../Logo";
-import { X, Upload } from "lucide-react";
+import { X, Upload, Trash2 } from "lucide-react";
 
+/**
+ * Team Studio Modal (MD GameModal blurred stage + interactive crest dropzone)
+ */
 export default function CreateTeamModal() {
-  const {
-    teamModal,
-    closeCreateTeamModal,
-    sports,
-    tournaments,
-    teams,
-    fetchEverything,
-  } = useSports();
+  const { teamModal, closeCreateTeamModal, sports, tournaments, teams, fetchEverything } =
+    useSports();
 
   const [name, setName] = useState("");
   const [teamIdentifier, setTeamIdentifier] = useState("");
   const [isCurrent, setIsCurrent] = useState(true);
   const [sport, setSport] = useState("");
-  const [type, setType] = useState(""); // empty initially, no preselection
+  const [type, setType] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
   const [selectedTournaments, setSelectedTournaments] = useState([]);
@@ -30,25 +28,24 @@ export default function CreateTeamModal() {
   const [groupName, setGroupName] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef(null);
 
   const isEditing = !!teamModal.editingTeam;
 
-  // List of existing unique common identifiers for easy selection / linkage (scoped to selected sport)
+  const overlayHandlers = useOverlayClose(closeCreateTeamModal, teamModal.isOpen);
+  useEscapeClose(teamModal.isOpen, closeCreateTeamModal, 230);
+
   const existingIdentifiers = Array.from(
     new Set(
       teams
-        .filter((t) => {
-          if (!sport) return true;
-          const tSportId = t.sport?._id || t.sport;
-          return String(tSportId) === String(sport);
-        })
+        .filter((t) => (!sport ? true : String(t.sport?._id || t.sport) === String(sport)))
         .map((t) => t.teamIdentifier)
         .filter(Boolean)
     )
   );
 
-  // List of existing franchise / ownership groups for easy reuse
   const existingGroups = Array.from(
     new Map(
       teams
@@ -59,8 +56,7 @@ export default function CreateTeamModal() {
             (t.groupName
               ? t.groupName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
               : "");
-          const gName = t.groupName || t.groupIdentifier;
-          return [id, { id, name: gName }];
+          return [id, { id, name: t.groupName || t.groupIdentifier }];
         })
     ).values()
   );
@@ -76,24 +72,19 @@ export default function CreateTeamModal() {
         setCountry(t.country || "");
         setCity(t.city || "");
 
-        // Multi-tournament extraction
         const tourIds = [];
-        if (Array.isArray(t.tournaments) && t.tournaments.length > 0) {
+        if (Array.isArray(t.tournaments)) {
           t.tournaments.forEach((tour) => {
             const id = tour?._id || tour;
             if (id && !tourIds.includes(id)) tourIds.push(id);
           });
         }
         const singleId = t.tournament?._id || t.tournament;
-        if (singleId && !tourIds.includes(singleId)) {
-          tourIds.push(singleId);
-        }
+        if (singleId && !tourIds.includes(singleId)) tourIds.push(singleId);
         setSelectedTournaments(tourIds);
 
-        // Group / Franchise family
         setGroupIdentifier(t.groupIdentifier || "");
         setGroupName(t.groupName || "");
-
         setIsCurrent(t.isCurrent !== undefined ? !!t.isCurrent : true);
         setImageFile(null);
         setPreview(t.imageUrl || null);
@@ -138,39 +129,31 @@ export default function CreateTeamModal() {
 
   if (!teamModal.isOpen) return null;
 
+  const processFile = async (file) => {
+    if (!file) return;
+    setImageFile(file);
+    const url = await fileToDataUrl(file);
+    setPreview(url);
+  };
+
   const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const url = await fileToDataUrl(file);
-      setPreview(url);
-    }
+    await processFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    await processFile(e.dataTransfer.files?.[0]);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim()) {
-      toast.error("Please enter team name");
-      return;
-    }
-    if (!sport) {
-      toast.error("Please select a sport");
-      return;
-    }
-    if (!type) {
-      toast.error("Please select a team type");
-      return;
-    }
-    if (!isEditing && !imageFile) {
-      toast.error("Please upload team crest/logo");
-      return;
-    }
-    if (isEditing && !imageFile && !preview) {
-      toast.error("Please upload team crest/logo");
-      return;
-    }
+    if (!name.trim()) return toast.error("Please enter team name");
+    if (!sport) return toast.error("Please select a sport");
+    if (!type) return toast.error("Please select a team type");
+    if (!isEditing && !imageFile) return toast.error("Please upload team crest/logo");
+    if (isEditing && !imageFile && !preview) return toast.error("Please upload team crest/logo");
 
-    // Auto-generate identifier if not typed
     const cleanId = teamIdentifier.trim()
       ? teamIdentifier.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
       : name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -180,9 +163,7 @@ export default function CreateTeamModal() {
 
     try {
       const formData = new FormData();
-      if (isEditing) {
-        formData.append("_id", teamModal.editingTeam._id);
-      }
+      if (isEditing) formData.append("_id", teamModal.editingTeam._id);
       formData.append("name", name.trim());
       formData.append("teamIdentifier", cleanId);
       formData.append("isCurrent", String(isCurrent));
@@ -191,15 +172,9 @@ export default function CreateTeamModal() {
       if (country) formData.append("country", country.trim());
       if (city) formData.append("city", city.trim());
 
-      // Multiple tournaments + primary backward compatibility
       formData.append("tournaments", JSON.stringify(selectedTournaments));
-      if (selectedTournaments.length > 0) {
-        formData.append("tournament", selectedTournaments[0]);
-      } else {
-        formData.append("tournament", "");
-      }
+      formData.append("tournament", selectedTournaments[0] || "");
 
-      // Franchise / Ownership Group (cleared for National teams or when user clears group)
       if (type === "National") {
         formData.append("groupIdentifier", "");
         formData.append("groupName", "");
@@ -214,14 +189,12 @@ export default function CreateTeamModal() {
       if (imageFile) formData.append("image", imageFile);
 
       const endpoint = isEditing ? teamEndpoints.UPDATE_TEAM : teamEndpoints.CREATE_TEAM;
-      const method = isEditing ? "PUT" : "POST";
-
-      const res = await apiConnector(method, endpoint, formData, {
+      const res = await apiConnector(isEditing ? "PUT" : "POST", endpoint, formData, {
         "Content-Type": "multipart/form-data",
       });
 
       if (!res.data.success) {
-        throw new Error(res.data.message || (isEditing ? "Failed to update team" : "Failed to create team"));
+        throw new Error(res.data.message || "Failed to save team");
       }
 
       toast.success(isEditing ? `Team "${name}" updated!` : `Team "${name}" saved!`, { id: toastId });
@@ -234,28 +207,16 @@ export default function CreateTeamModal() {
       closeCreateTeamModal();
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data?.message || err.message || (isEditing ? "Team update failed" : "Team creation failed"), {
-        id: toastId,
-      });
+      toast.error(err.response?.data?.message || err.message || "Team save failed", { id: toastId });
     } finally {
       setSubmitting(false);
     }
   };
 
   const filteredTournaments = tournaments.filter((t) => {
-    // Must match sport if selected
     if (sport && (t.sport?._id || t.sport) !== sport) return false;
-
-    // Filter by team type:
-    // National teams only get International tournaments
-    if (type === "National") {
-      return t.type === "International" || t.type !== "League";
-    }
-    // Club / League teams only get League competitions
-    if (type === "League") {
-      return t.type === "League";
-    }
-
+    if (type === "National") return t.type === "International" || t.type !== "League";
+    if (type === "League") return t.type === "League";
     return true;
   });
 
@@ -264,23 +225,81 @@ export default function CreateTeamModal() {
   );
 
   return (
-    <div className="modal-overlay sub-modal" onClick={closeCreateTeamModal}>
+    <div
+      className="modal-overlay sub-modal"
+      onPointerDown={overlayHandlers.onPointerDown}
+      onClick={overlayHandlers.onClick}
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? "Edit Team" : "Create Team"}
+    >
       <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>
-            <span>{isEditing ? "✏️" : "🛡️"}</span>{" "}
-            {isEditing
-              ? `Edit Team (${teamModal.editingTeam?.name || "Era"})`
-              : `Create Team Era / Version ${teamModal.role && teamModal.role !== "general" ? `(${teamModal.role === "winner" ? "Winner" : "Runner-up"})` : ""}`}
-          </h3>
-          <button className="modal-close" onClick={closeCreateTeamModal} type="button">
-            <X size={20} />
-          </button>
+        {/* Blurred Atmospheric Stage */}
+        <div className="gd-stage compact">
+          {preview && <img src={preview} alt="" className="gd-stage-bg" />}
+          <div className="gd-stage-scrim" />
+          <div className="gd-stage-actions">
+            <span className="gd-float-btn pointer-events-none">
+              {isEditing ? `Edit Team (${teamModal.editingTeam?.name || "Era"})` : "New Team Era"}
+            </span>
+            <button
+              type="button"
+              className="gd-float-btn"
+              onClick={closeCreateTeamModal}
+              aria-label="Close"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Square Crest Dropzone */}
+        <div
+          className={`gd-cover-overlap studio-sm cursor-pointer transition-all ${
+            dragOver ? "ring-2 ring-[var(--accent)] scale-[1.02]" : ""
+          }`}
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          title="Click or drop team crest"
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+          {preview ? (
+            <>
+              <img src={preview} alt="Team preview" />
+              <button
+                type="button"
+                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[6px] bg-black/75 text-white grid place-items-center hover:bg-red-600 transition-colors"
+                title="Remove crest"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setImageFile(null);
+                  setPreview(null);
+                }}
+              >
+                <Trash2 size={12} />
+              </button>
+            </>
+          ) : (
+            <div className="text-center text-[#1a1a24] px-2">
+              <Upload size={24} className="mx-auto mb-1 opacity-70" />
+              <span className="text-[11px] font-bold block leading-tight">Upload Crest</span>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            {/* Sport Selector */}
+          <div className="modal-body pt-1">
             <div className="form-group">
               <label htmlFor="team-sport">Sport *</label>
               <Picklist
@@ -289,7 +308,6 @@ export default function CreateTeamModal() {
                 value={sport}
                 onChange={(val) => {
                   setSport(val);
-                  // Clear tournaments not matching new sport
                   setSelectedTournaments((prev) =>
                     prev.filter((tid) => {
                       const tour = tournaments.find((t) => t._id === tid);
@@ -298,23 +316,18 @@ export default function CreateTeamModal() {
                   );
                 }}
                 placeholder="Select Sport"
-                options={sports.map((s) => ({
-                  value: s._id,
-                  label: s.name,
-                  logo: s.imageUrl,
-                }))}
+                options={sports.map((s) => ({ value: s._id, label: s.name, logo: s.imageUrl }))}
               />
             </div>
 
-            {/* Team Name & Common Identifier */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="form-group">
                 <label htmlFor="team-name">Team Name *</label>
                 <input
                   id="team-name"
                   className="form-control"
                   type="text"
-                  placeholder="e.g. Delhi Capitals, Real Madrid, MI New York…"
+                  placeholder="e.g. Real Madrid, Chennai Super Kings…"
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);
@@ -329,12 +342,12 @@ export default function CreateTeamModal() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="team-identifier">Common Identifier (Era Linking) *</label>
+                <label htmlFor="team-identifier">Era Identifier *</label>
                 <input
                   id="team-identifier"
                   className="form-control"
                   type="text"
-                  placeholder="e.g. delhi-capitals, mi-new-york"
+                  placeholder="e.g. chennai-super-kings"
                   value={teamIdentifier}
                   onChange={(e) => setTeamIdentifier(e.target.value)}
                   list="existing-team-identifiers"
@@ -348,7 +361,6 @@ export default function CreateTeamModal() {
               </div>
             </div>
 
-            {/* Current Active Version Indicator */}
             <div className="form-group">
               <label className="checkbox-label">
                 <input
@@ -360,8 +372,7 @@ export default function CreateTeamModal() {
               </label>
             </div>
 
-            {/* Type & Location */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="form-group">
                 <label>Team Type *</label>
                 <Picklist
@@ -389,18 +400,18 @@ export default function CreateTeamModal() {
                   }}
                   placeholder="Select Team Type"
                   options={[
-                    { value: "National", label: "National Team (Country)" },
+                    { value: "National", label: "National Team" },
                     { value: "League", label: "Club / League Franchise" },
                   ]}
                 />
               </div>
 
               <div className="form-group">
-                <label>{type === "League" ? "City" : type === "National" ? "Country" : "Country / City"}</label>
+                <label>{type === "League" ? "City" : type === "National" ? "Country" : "City / Country"}</label>
                 <input
                   className="form-control"
                   type="text"
-                  placeholder={type === "League" ? "e.g. Madrid, Mumbai, London" : type === "National" ? "e.g. Spain, India, Germany" : "e.g. Spain, India, London…"}
+                  placeholder={type === "League" ? "e.g. Madrid, Mumbai" : "e.g. India, Spain"}
                   value={type === "League" ? city : country}
                   onChange={(e) =>
                     type === "League" ? setCity(e.target.value) : setCountry(e.target.value)
@@ -409,18 +420,11 @@ export default function CreateTeamModal() {
               </div>
             </div>
 
-            {/* Associated Competitions (International for National Teams, League/Club for Club Teams) */}
             <div className="form-group">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                <label style={{ margin: 0 }}>
-                  {type === "National"
-                    ? "Associated International Competitions (e.g. World Cups, Continental Championships)"
-                    : type === "League"
-                    ? "Associated Club Competitions (e.g. Domestic Leagues, Continental Cups)"
-                    : "Associated Competitions (Multiple Allowed)"}
-                </label>
-                <span style={{ fontSize: "12px", color: "var(--muted)" }}>
-                  {selectedTournaments.length} {selectedTournaments.length === 1 ? "competition" : "competitions"} selected
+              <div className="flex items-center justify-between">
+                <label>Associated Competitions</label>
+                <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                  {selectedTournaments.length} selected
                 </span>
               </div>
 
@@ -434,20 +438,12 @@ export default function CreateTeamModal() {
                 }}
                 placeholder={
                   !sport
-                    ? "Select a sport above first"
+                    ? "Select sport first"
                     : !type
-                    ? "Select a team type above first"
-                    : filteredTournaments.length === 0
-                    ? type === "National"
-                      ? "No international tournaments created for this sport yet"
-                      : "No club / league competitions created for this sport yet"
+                    ? "Select team type first"
                     : availableTournamentsToAdd.length === 0
-                    ? type === "National"
-                      ? "All international competitions already added"
-                      : "All club competitions already added"
-                    : type === "National"
-                    ? "+ Select & Add International Tournament..."
-                    : "+ Select & Add Club Competition..."
+                    ? "No available competitions"
+                    : "+ Add Competition..."
                 }
                 options={availableTournamentsToAdd.map((t) => ({
                   value: t._id,
@@ -463,15 +459,14 @@ export default function CreateTeamModal() {
                     const tDoc = tournaments.find((t) => t._id === tId);
                     return (
                       <span key={tId} className="comp-tag-pill">
-                        {tDoc?.imageUrl && (
-                          <Logo url={tDoc.imageUrl} label={tDoc.name} size="xs" />
-                        )}
-                        <span className="comp-tag-name">{tDoc?.name || "Competition"}</span>
+                        {tDoc?.imageUrl && <Logo url={tDoc.imageUrl} label={tDoc.name} size="xs" />}
+                        <span>{tDoc?.name || "Competition"}</span>
                         <button
                           type="button"
                           className="btn-remove-tag"
-                          onClick={() => setSelectedTournaments((prev) => prev.filter((id) => id !== tId))}
-                          title="Remove competition association"
+                          onClick={() =>
+                            setSelectedTournaments((prev) => prev.filter((id) => id !== tId))
+                          }
                         >
                           <X size={12} />
                         </button>
@@ -482,43 +477,39 @@ export default function CreateTeamModal() {
               )}
             </div>
 
-            {/* Franchise / Ownership Group Section (Only for Club / League Teams) */}
             {type !== "National" && (
-              <div className="form-group-card">
-                <div className="form-group-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <span className="card-icon">🌐</span>
-                    <div>
-                      <label style={{ margin: 0, fontWeight: 600 }}>Franchise / Ownership Group (Optional)</label>
-                      <small style={{ color: "var(--muted)", display: "block" }}>
-                        Link sister teams under the same owner/network (e.g. MI Family, City Football Group, Red Bull)
-                      </small>
-                    </div>
+              <div className="form-group-card space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[var(--text)] block">
+                      Franchise / Ownership Group (Optional)
+                    </span>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Link sister clubs under one network
+                    </span>
                   </div>
                   {(groupName || groupIdentifier) && (
                     <button
                       type="button"
-                      className="btn ghost sm"
-                      style={{ fontSize: "11px", padding: "3px 8px", color: "var(--silver)", borderColor: "rgba(255, 255, 255, 0.15)" }}
+                      className="btn-studio btn-ghost !h-7 !px-2 !text-xs"
                       onClick={() => {
                         setGroupName("");
                         setGroupIdentifier("");
                       }}
-                      title="Clear franchise / ownership group association"
                     >
-                      ✕ Clear Group
+                      Clear
                     </button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2.5">
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label htmlFor="group-name" style={{ fontSize: "12px" }}>Group Display Name</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="form-group">
+                    <label htmlFor="group-name">Group Display Name</label>
                     <input
                       id="group-name"
                       className="form-control"
                       type="text"
-                      placeholder="e.g. MI Family, City Football Group"
+                      placeholder="e.g. City Football Group"
                       value={groupName}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -527,11 +518,14 @@ export default function CreateTeamModal() {
                           setGroupIdentifier("");
                           return;
                         }
-                        const matched = existingGroups.find((g) => g.name.toLowerCase() === val.toLowerCase());
-                        if (matched) {
-                          setGroupIdentifier(matched.id);
-                        } else if (!groupIdentifier || groupIdentifier === groupName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")) {
-                          setGroupIdentifier(val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+                        const matched = existingGroups.find(
+                          (g) => g.name.toLowerCase() === val.toLowerCase()
+                        );
+                        if (matched) setGroupIdentifier(matched.id);
+                        else {
+                          setGroupIdentifier(
+                            val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+                          );
                         }
                       }}
                       list="existing-group-names"
@@ -543,85 +537,33 @@ export default function CreateTeamModal() {
                     </datalist>
                   </div>
 
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label htmlFor="group-identifier" style={{ fontSize: "12px" }}>Group Identifier (Slug)</label>
+                  <div className="form-group">
+                    <label htmlFor="group-identifier">Group Slug</label>
                     <input
                       id="group-identifier"
                       className="form-control"
                       type="text"
-                      placeholder="e.g. mi-family, city-football-group"
+                      placeholder="e.g. city-football-group"
                       value={groupIdentifier}
                       onChange={(e) => setGroupIdentifier(e.target.value)}
-                      list="existing-group-identifiers"
                     />
-                    <datalist id="existing-group-identifiers">
-                      {existingGroups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </datalist>
                   </div>
                 </div>
               </div>
             )}
-
-            {/* Team Crest / Logo */}
-            <div className="form-group">
-              <label>Team Logo / Crest for this Era {isEditing ? "(Optional if keeping existing)" : "*"}</label>
-              <label className="image-dropzone">
-                <input
-                  type="file"
-                  accept="image/*"
-                  style={{ display: "none" }}
-                  onChange={handleFileChange}
-                />
-                {preview ? (
-                  <div className="dropzone-preview">
-                    <img src={preview} alt="Team logo preview" />
-                    <div className="preview-info">
-                      <b>{imageFile?.name || "Logo Selected"}</b>
-                      <small>Click to change file</small>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-remove-img"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setImageFile(null);
-                        setPreview(null);
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <Upload size={28} color="var(--football)" />
-                    <div>
-                      <b style={{ color: "var(--text)" }}>Click or drop team crest</b>
-                      <small style={{ display: "block", color: "var(--muted)", marginTop: "4px" }}>
-                        PNG, SVG, JPG or WebP
-                      </small>
-                    </div>
-                  </>
-                )}
-              </label>
-            </div>
           </div>
 
           <div className="modal-footer">
             <button
               type="button"
-              className="btn ghost"
+              className="btn-studio btn-ghost"
               onClick={closeCreateTeamModal}
               disabled={submitting}
             >
               Cancel
             </button>
-            <button type="submit" className="btn primary" disabled={submitting}>
-              {submitting ? (isEditing ? "Updating..." : "Saving...") : (isEditing ? "Update Team" : "Save Team")}
+            <button type="submit" className="btn-studio btn-primary" disabled={submitting}>
+              {submitting ? "Saving..." : isEditing ? "Update Team" : "Save Team"}
             </button>
           </div>
         </form>

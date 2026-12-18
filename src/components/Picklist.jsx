@@ -3,8 +3,9 @@ import { ChevronDown, Check, Search, X, Minus } from "lucide-react";
 import Logo from "./Logo";
 
 /**
- * Luxury dark-themed Picklist (Custom Select) component
- * Replaces native OS <select> popups with modern glassmorphism options UI.
+ * Obsidian Dark Select / Picklist component (MD Section 5D)
+ * Replaces native <select> popups with custom dark option menu, keyboard navigation,
+ * and Escape isolation so Escape closes only the dropdown menu.
  */
 export default function Picklist({
   id,
@@ -15,7 +16,7 @@ export default function Picklist({
   disabled = false,
   searchable = false,
   className = "",
-  variant = "default", // "default" | "modal" | "gold" | "silver"
+  variant = "default", // "default" | "compact" | "modal" | "gold" | "silver"
   ariaLabel,
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -28,7 +29,6 @@ export default function Picklist({
   const autoId = useId();
   const selectId = id || autoId;
 
-  // Normalize options to { value, label, sub, logo, icon, disabled, isNone }
   const normalizedOptions = options.map((opt) => {
     if (typeof opt === "object" && opt !== null) {
       const val = opt.value !== undefined ? opt.value : opt._id || "";
@@ -53,21 +53,17 @@ export default function Picklist({
     };
   });
 
-  // Current selected option
   const selectedOption = normalizedOptions.find((opt) => String(opt.value) === String(value));
-
-  // Determine if searchable: if explicit prop or more than 6 options
   const isSearchable = searchable || normalizedOptions.length > 6;
 
-  // Filter options by search query
   const filteredOptions = searchQuery.trim()
-    ? normalizedOptions.filter((opt) =>
-        opt.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (opt.sub && opt.sub.toLowerCase().includes(searchQuery.toLowerCase()))
+    ? normalizedOptions.filter(
+        (opt) =>
+          opt.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (opt.sub && opt.sub.toLowerCase().includes(searchQuery.toLowerCase()))
       )
     : normalizedOptions;
 
-  // Close when clicking outside
   useEffect(() => {
     function handleClickOutside(e) {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
@@ -77,29 +73,37 @@ export default function Picklist({
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
-  // Focus search input on open
+  // Isolate Escape when dropdown is open so parent modals/drawers stay open
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleWindowEscape(e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleWindowEscape, true);
+    return () => window.removeEventListener("keydown", handleWindowEscape, true);
+  }, [isOpen]);
+
   useEffect(() => {
     if (isOpen) {
       setSearchQuery("");
       setHighlightedIndex(-1);
       if (isSearchable && searchInputRef.current) {
-        setTimeout(() => searchInputRef.current?.focus(), 50);
+        setTimeout(() => searchInputRef.current?.focus(), 40);
       }
     }
   }, [isOpen, isSearchable]);
 
-  // Scroll highlighted option into view
   useEffect(() => {
     if (isOpen && highlightedIndex >= 0 && listRef.current) {
       const el = listRef.current.children[highlightedIndex];
-      if (el) {
-        el.scrollIntoView({ block: "nearest" });
-      }
+      if (el) el.scrollIntoView({ block: "nearest" });
     }
   }, [highlightedIndex, isOpen]);
 
@@ -123,19 +127,16 @@ export default function Picklist({
     switch (e.key) {
       case "Escape":
         e.preventDefault();
+        e.stopPropagation();
         setIsOpen(false);
         break;
       case "ArrowDown":
         e.preventDefault();
-        setHighlightedIndex((prev) =>
-          prev < filteredOptions.length - 1 ? prev + 1 : 0
-        );
+        setHighlightedIndex((prev) => (prev < filteredOptions.length - 1 ? prev + 1 : 0));
         break;
       case "ArrowUp":
         e.preventDefault();
-        setHighlightedIndex((prev) =>
-          prev > 0 ? prev - 1 : filteredOptions.length - 1
-        );
+        setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : filteredOptions.length - 1));
         break;
       case "Enter":
         e.preventDefault();
@@ -152,7 +153,6 @@ export default function Picklist({
     }
   };
 
-  // Helper to extract clean 2-char initials
   const getInitials = (text) => {
     const clean = (text || "?").replace(/^[^a-zA-Z0-9]+/, "").trim();
     const parts = clean.split(/\s+/);
@@ -168,7 +168,6 @@ export default function Picklist({
       className={`picklist-wrap ${variant} ${className} ${disabled ? "disabled" : ""}`}
       onKeyDown={handleKeyDown}
     >
-      {/* Trigger Button */}
       <button
         id={selectId}
         type="button"
@@ -194,21 +193,17 @@ export default function Picklist({
                 </span>
               )}
               <span className="picklist-label">{selectedOption.label}</span>
-              {selectedOption.sub && (
-                <span className="picklist-sub">{selectedOption.sub}</span>
-              )}
+              {selectedOption.sub && <span className="picklist-sub">{selectedOption.sub}</span>}
             </>
           ) : (
             <span className="picklist-placeholder">{placeholder}</span>
           )}
         </div>
-        <ChevronDown size={16} className={`picklist-chevron ${isOpen ? "open" : ""}`} />
+        <ChevronDown size={15} className={`picklist-chevron ${isOpen ? "open" : ""}`} />
       </button>
 
-      {/* Floating Options Menu Popover */}
       {isOpen && (
-        <div className="picklist-popover" role="listbox">
-          {/* Optional Search Filter */}
+        <div className="picklist-popover sel-menu" role="listbox">
           {isSearchable && normalizedOptions.length > 5 && (
             <div className="picklist-search-box">
               <Search size={14} className="search-icon" />
@@ -216,7 +211,7 @@ export default function Picklist({
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
-                placeholder="Search teams / options..."
+                placeholder="Filter options..."
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setHighlightedIndex(0);
@@ -238,7 +233,6 @@ export default function Picklist({
             </div>
           )}
 
-          {/* Options List */}
           <div className="picklist-options-list" ref={listRef}>
             {filteredOptions.length === 0 ? (
               <div className="picklist-empty">No matching options</div>
@@ -255,23 +249,19 @@ export default function Picklist({
                     aria-selected={isSelected}
                     className={`picklist-option ${isNone ? "picklist-option-none" : ""} ${
                       isSelected ? "selected" : ""
-                    } ${isHighlighted ? "highlighted" : ""} ${
-                      opt.disabled ? "disabled" : ""
-                    }`}
+                    } ${isHighlighted ? "highlighted" : ""} ${opt.disabled ? "disabled" : ""}`}
                     onClick={() => handleSelect(opt.value, opt.disabled)}
                     onMouseEnter={() => setHighlightedIndex(idx)}
                   >
                     <div className="picklist-option-left">
                       {isNone && !opt.logo ? (
                         <div className="picklist-none-crest">
-                          <Minus size={13} strokeWidth={2.5} />
+                          <Minus size={12} strokeWidth={2.5} />
                         </div>
                       ) : opt.logo ? (
                         <Logo url={opt.logo} label={opt.label} size="xs" />
                       ) : (
-                        <div className="picklist-initials-badge">
-                          {getInitials(opt.label)}
-                        </div>
+                        <div className="picklist-initials-badge">{getInitials(opt.label)}</div>
                       )}
                       <span className="opt-label">{opt.label}</span>
                     </div>
@@ -280,7 +270,7 @@ export default function Picklist({
                       {opt.sub && <span className="opt-sub">{opt.sub}</span>}
                       {isSelected && (
                         <div className="picklist-check-badge">
-                          <Check size={12} strokeWidth={3} />
+                          <Check size={13} strokeWidth={2.8} />
                         </div>
                       )}
                     </div>

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { initials, sizedUrl } from "../utils/helpers";
+import React, { useState, useEffect } from "react";
+import { initials, sizedUrl, hashTitle } from "../utils/helpers";
 
 const SIZES_PX = {
   xs: 48,
@@ -20,13 +20,19 @@ export default function Logo({
   title = "",
 }) {
   const [failed, setFailed] = useState(!url);
+
+  useEffect(() => {
+    setFailed(!url);
+  }, [url]);
+
   const px = SIZES_PX[size] || 96;
   const displayShort = short || initials(label);
   const tooltip = title || label;
+  const posterIdx = hashTitle(label || displayShort);
 
   return (
     <span
-      className={`logo ${size} ${failed ? "fail" : ""} ${className}`}
+      className={`logo ${size} ${failed ? `fail poster-${posterIdx}` : ""} ${className}`}
       style={{ "--c": color }}
       title={tooltip}
     >

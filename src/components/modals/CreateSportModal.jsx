@@ -3,23 +3,28 @@ import { toast } from "react-hot-toast";
 import { useSports } from "../../context/SportsContext";
 import { apiConnector } from "../../services/apiConnector";
 import { sportEndpoints } from "../../services/apis";
-import { X, Trash2 } from "lucide-react";
+import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
+import { X, Trash2, AlertTriangle } from "lucide-react";
 
 export default function CreateSportModal() {
   const { sportModal, closeCreateSportModal, sports, fetchEverything } = useSports();
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [armedDeleteId, setArmedDeleteId] = useState(null);
+
+  const overlayHandlers = useOverlayClose(closeCreateSportModal, sportModal.isOpen);
+  useEscapeClose(sportModal.isOpen, closeCreateSportModal, 230);
 
   useEffect(() => {
     if (sportModal.isOpen) {
       setName("");
+      setArmedDeleteId(null);
     }
   }, [sportModal.isOpen]);
 
   if (!sportModal.isOpen) return null;
 
   const handleDeleteSport = async (sportItem) => {
-    if (!window.confirm(`Delete sport "${sportItem.name}"?`)) return;
     try {
       const res = await apiConnector("DELETE", sportEndpoints.DELETE_SPORT, {
         _id: sportItem._id,
@@ -27,6 +32,7 @@ export default function CreateSportModal() {
       });
       if (res.data.success) {
         toast.success(`Sport "${sportItem.name}" deleted`);
+        setArmedDeleteId(null);
         await fetchEverything();
       } else {
         toast.error(res.data.message || "Failed to delete sport");
@@ -78,15 +84,22 @@ export default function CreateSportModal() {
     }
   };
 
+  const armedSport = sports.find((s) => s._id === armedDeleteId);
+
   return (
-    <div className="modal-overlay sub-modal" onClick={closeCreateSportModal}>
+    <div
+      className="modal-overlay sub-modal"
+      onPointerDown={overlayHandlers.onPointerDown}
+      onClick={overlayHandlers.onClick}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manage Sports"
+    >
       <div className="modal-dialog sm" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>
-            <span>🏅</span> Manage Sports
-          </h3>
+          <h3>Manage Sports</h3>
           <button className="modal-close" onClick={closeCreateSportModal} type="button">
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
@@ -98,7 +111,7 @@ export default function CreateSportModal() {
                 id="sport-name"
                 className="form-control"
                 type="text"
-                placeholder="e.g. Football, Cricket, Basketball, Tennis…"
+                placeholder="e.g. Football, Cricket, Basketball…"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus
@@ -106,49 +119,59 @@ export default function CreateSportModal() {
               />
             </div>
 
-            {/* List of existing sports in the database with delete button */}
             {sports.length > 0 && (
-              <div style={{ borderTop: "1px solid var(--line)", paddingTop: "14px" }}>
-                <label style={{ fontSize: "12px", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "8px", display: "block" }}>
-                  Existing Sports in Database ({sports.length})
-                </label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
+                <span className="stat-kicker block tabular-nums">
+                  Existing Sports ({sports.length})
+                </span>
+                <div className="flex flex-wrap gap-2">
                   {sports.map((s) => (
                     <div
                       key={s._id}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        background: "var(--panel-2)",
-                        border: "1px solid var(--line)",
-                        borderRadius: "20px",
-                        padding: "5px 10px 5px 12px",
-                        fontSize: "13px",
-                      }}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border text-xs font-medium ${
+                        armedDeleteId === s._id
+                          ? "bg-[rgba(239,68,68,0.14)] border-[rgba(239,68,68,0.45)] text-[#fca5a5]"
+                          : "bg-[var(--surface2)] border-[var(--border)] text-[var(--text)]"
+                      }`}
                     >
-                      <span style={{ fontWeight: 500 }}>{s.name}</span>
+                      <span>{s.name}</span>
                       <button
                         type="button"
-                        onClick={() => handleDeleteSport(s)}
+                        onClick={() => setArmedDeleteId(armedDeleteId === s._id ? null : s._id)}
                         title={`Delete ${s.name}`}
-                        style={{
-                          color: "var(--dim)",
-                          cursor: "pointer",
-                          display: "grid",
-                          placeItems: "center",
-                          padding: "2px",
-                          borderRadius: "4px",
-                          transition: "color 0.15s",
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.color = "var(--danger)")}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = "var(--dim)")}
+                        className="text-[var(--text-muted)] hover:text-[#f87171] cursor-pointer"
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={12} />
                       </button>
                     </div>
                   ))}
                 </div>
+
+                {/* Two-Step Inline Confirmation Banner */}
+                {armedSport && (
+                  <div className="gd-delete-confirm">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#fca5a5]">
+                      <AlertTriangle size={14} />
+                      <span>Confirm deleting “{armedSport.name}”?</span>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        className="btn-studio btn-ghost !h-8 !text-xs"
+                        onClick={() => setArmedDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-studio btn-danger-soft !h-8 !text-xs"
+                        onClick={() => handleDeleteSport(armedSport)}
+                      >
+                        Delete Sport
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -156,13 +179,13 @@ export default function CreateSportModal() {
           <div className="modal-footer">
             <button
               type="button"
-              className="btn ghost"
+              className="btn-studio btn-ghost"
               onClick={closeCreateSportModal}
               disabled={submitting}
             >
               Cancel
             </button>
-            <button type="submit" className="btn primary" disabled={submitting}>
+            <button type="submit" className="btn-studio btn-primary" disabled={submitting}>
               {submitting ? "Creating..." : "Save Sport"}
             </button>
           </div>

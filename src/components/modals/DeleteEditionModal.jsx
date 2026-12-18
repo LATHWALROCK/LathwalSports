@@ -3,11 +3,15 @@ import { toast } from "react-hot-toast";
 import { useSports } from "../../context/SportsContext";
 import { apiConnector } from "../../services/apiConnector";
 import { leagueEndpoints } from "../../services/apis";
+import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
 import { X, AlertTriangle } from "lucide-react";
 
 export default function DeleteEditionModal() {
   const { deleteModal, closeDeleteConfirmModal, fetchEverything } = useSports();
   const [submitting, setSubmitting] = useState(false);
+
+  const overlayHandlers = useOverlayClose(closeDeleteConfirmModal, deleteModal.isOpen);
+  useEscapeClose(deleteModal.isOpen, closeDeleteConfirmModal, 230);
 
   if (!deleteModal.isOpen || !deleteModal.edition) return null;
 
@@ -43,34 +47,36 @@ export default function DeleteEditionModal() {
   };
 
   return (
-    <div className="modal-overlay sub-modal" onClick={closeDeleteConfirmModal}>
+    <div
+      className="modal-overlay sub-modal"
+      onPointerDown={overlayHandlers.onPointerDown}
+      onClick={overlayHandlers.onClick}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Delete Edition"
+    >
       <div className="modal-dialog sm" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3 style={{ color: "var(--danger)" }}>
-            <AlertTriangle size={22} /> Delete Edition
+          <h3 className="!text-[#fca5a5]">
+            <AlertTriangle size={18} />
+            <span>Delete Edition</span>
           </h3>
           <button className="modal-close" onClick={closeDeleteConfirmModal} type="button">
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
         <div className="modal-body">
-          <p style={{ margin: 0, color: "var(--text)" }}>
-            Are you sure you want to permanently delete:
+          <p className="text-sm text-[var(--text)] m-0">
+            Are you sure you want to permanently remove this edition?
           </p>
-          <div
-            style={{
-              padding: "12px 16px",
-              background: "rgba(239, 68, 68, 0.08)",
-              border: "1px solid rgba(239, 68, 68, 0.25)",
-              borderRadius: "10px",
-            }}
-          >
-            <b style={{ display: "block", fontSize: "16px", color: "var(--text)" }}>
+
+          <div className="gd-delete-confirm">
+            <b className="text-base text-white block">
               {season} {tourName}
             </b>
-            <small style={{ color: "var(--muted)" }}>
-              This will remove this record from champions history and team trophies.
+            <small className="text-xs text-[var(--text-muted)]">
+              This removes the edition from the Roll of Honour and team trophy tallies.
             </small>
           </div>
         </div>
@@ -78,7 +84,7 @@ export default function DeleteEditionModal() {
         <div className="modal-footer">
           <button
             type="button"
-            className="btn ghost"
+            className="btn-studio btn-ghost"
             onClick={closeDeleteConfirmModal}
             disabled={submitting}
           >
@@ -86,13 +92,7 @@ export default function DeleteEditionModal() {
           </button>
           <button
             type="button"
-            className="btn"
-            style={{
-              background: "var(--danger)",
-              borderColor: "var(--danger)",
-              color: "#fff",
-              fontWeight: 700,
-            }}
+            className="btn-studio btn-danger-soft"
             onClick={handleDelete}
             disabled={submitting}
           >
