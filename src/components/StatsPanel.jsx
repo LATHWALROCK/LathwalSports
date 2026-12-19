@@ -1,6 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useSports } from "../context/SportsContext";
 
 const SPORT_THEME_COLORS = [
@@ -55,16 +54,15 @@ export default function StatsPanel({
           </div>
         </div>
 
-        <Link to="/teams" className="stat-lead-card" title="Browse all teams & editions">
+        <div className="stat-lead-card">
           <div className="flex items-center justify-between gap-2">
             <span className="stat-kicker">Editions logged</span>
-            <ArrowUpRight size={13} className="text-[var(--text-muted)]" />
           </div>
           <div className="stat-lead-value">
             {totalEditions}
             <span className="stat-lead-unit">ed</span>
           </div>
-        </Link>
+        </div>
       </div>
 
       {/* Region 2: Library Split Card */}
