@@ -7,7 +7,7 @@ import { fileToDataUrl } from "../../utils/helpers";
 import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
 import Picklist from "../Picklist";
 import Logo from "../Logo";
-import { X, Upload, Trash2 } from "lucide-react";
+import { X, Upload, Trash2, ChevronDown, Globe } from "lucide-react";
 
 /**
  * Team Studio Modal (MD GameModal blurred stage + interactive crest dropzone)
@@ -26,6 +26,7 @@ export default function CreateTeamModal() {
   const [selectedTournaments, setSelectedTournaments] = useState([]);
   const [groupIdentifier, setGroupIdentifier] = useState("");
   const [groupName, setGroupName] = useState("");
+  const [showGroupSection, setShowGroupSection] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [dragOver, setDragOver] = useState(false);
@@ -85,6 +86,7 @@ export default function CreateTeamModal() {
 
         setGroupIdentifier(t.groupIdentifier || "");
         setGroupName(t.groupName || "");
+        setShowGroupSection(Boolean(t.groupIdentifier || t.groupName));
         setIsCurrent(t.isCurrent !== undefined ? !!t.isCurrent : true);
         setImageFile(null);
         setPreview(t.imageUrl || null);
@@ -104,6 +106,7 @@ export default function CreateTeamModal() {
 
         setGroupIdentifier(teamModal.groupIdentifier || "");
         setGroupName(teamModal.groupName || "");
+        setShowGroupSection(Boolean(teamModal.groupIdentifier || teamModal.groupName));
         setCountry(teamModal.country || "");
         setCity(teamModal.city || "");
         setImageFile(null);
@@ -233,7 +236,7 @@ export default function CreateTeamModal() {
       aria-modal="true"
       aria-label={isEditing ? "Edit Team" : "Create Team"}
     >
-      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-dialog lg" onClick={(e) => e.stopPropagation()}>
         {/* Blurred Atmospheric Stage */}
         <div className="gd-stage compact">
           {preview && <img src={preview} alt="" className="gd-stage-bg" />}
@@ -242,22 +245,14 @@ export default function CreateTeamModal() {
             <span className="gd-float-btn pointer-events-none">
               {isEditing ? `Edit Team (${teamModal.editingTeam?.name || "Era"})` : "New Team Era"}
             </span>
-            <button
-              type="button"
-              className="gd-float-btn"
-              onClick={closeCreateTeamModal}
-              aria-label="Close"
-            >
-              <X size={15} />
-            </button>
           </div>
         </div>
 
         {/* Interactive Square Crest Dropzone */}
         <div
           className={`gd-cover-overlap studio-sm cursor-pointer transition-all ${
-            dragOver ? "ring-2 ring-[var(--accent)] scale-[1.02]" : ""
-          }`}
+            !preview ? "is-empty" : ""
+          } ${dragOver ? "ring-2 ring-[var(--accent)] scale-[1.02]" : ""}`}
           onClick={() => fileInputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
@@ -291,35 +286,73 @@ export default function CreateTeamModal() {
               </button>
             </>
           ) : (
-            <div className="text-center text-[#1a1a24] px-2">
-              <Upload size={24} className="mx-auto mb-1 opacity-70" />
-              <span className="text-[11px] font-bold block leading-tight">Upload Crest</span>
+            <div className="text-center px-2">
+              <Upload size={22} className="mx-auto mb-1 opacity-80" />
+              <span className="text-[11px] font-semibold block leading-tight">Upload Crest</span>
             </div>
           )}
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body pt-1">
-            <div className="form-group">
-              <label htmlFor="team-sport">Sport *</label>
-              <Picklist
-                id="team-sport"
-                variant="modal"
-                value={sport}
-                onChange={(val) => {
-                  setSport(val);
-                  setSelectedTournaments((prev) =>
-                    prev.filter((tid) => {
-                      const tour = tournaments.find((t) => t._id === tid);
-                      return tour && (tour.sport?._id || tour.sport) === val;
-                    })
-                  );
-                }}
-                placeholder="Select Sport"
-                options={sports.map((s) => ({ value: s._id, label: s.name, logo: s.imageUrl }))}
-              />
+            {/* Row 1: Sport & Team Type */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="form-group">
+                <label htmlFor="team-sport">Sport *</label>
+                <Picklist
+                  id="team-sport"
+                  variant="modal"
+                  value={sport}
+                  onChange={(val) => {
+                    setSport(val);
+                    setSelectedTournaments((prev) =>
+                      prev.filter((tid) => {
+                        const tour = tournaments.find((t) => t._id === tid);
+                        return tour && (tour.sport?._id || tour.sport) === val;
+                      })
+                    );
+                  }}
+                  placeholder="Select Sport"
+                  options={sports.map((s) => ({ value: s._id, label: s.name, logo: s.imageUrl }))}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Team Type *</label>
+                <Picklist
+                  variant="modal"
+                  value={type}
+                  onChange={(val) => {
+                    setType(val);
+                    if (val === "National") {
+                      setGroupIdentifier("");
+                      setGroupName("");
+                      setShowGroupSection(false);
+                      setSelectedTournaments((prev) =>
+                        prev.filter((tid) => {
+                          const tour = tournaments.find((t) => t._id === tid);
+                          return tour && (tour.type === "International" || tour.type !== "League");
+                        })
+                      );
+                    } else if (val === "League") {
+                      setSelectedTournaments((prev) =>
+                        prev.filter((tid) => {
+                          const tour = tournaments.find((t) => t._id === tid);
+                          return tour && tour.type === "League";
+                        })
+                      );
+                    }
+                  }}
+                  placeholder="Select Team Type"
+                  options={[
+                    { value: "National", label: "National Team" },
+                    { value: "League", label: "Club / Franchise" },
+                  ]}
+                />
+              </div>
             </div>
 
+            {/* Row 2: Team Name & Era Identifier */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="form-group">
                 <label htmlFor="team-name">Team Name *</label>
@@ -361,53 +394,12 @@ export default function CreateTeamModal() {
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={isCurrent}
-                  onChange={(e) => setIsCurrent(e.target.checked)}
-                />
-                <span>Current Active Version</span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Row 3: Location & Current Active Version */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
               <div className="form-group">
-                <label>Team Type *</label>
-                <Picklist
-                  variant="modal"
-                  value={type}
-                  onChange={(val) => {
-                    setType(val);
-                    if (val === "National") {
-                      setGroupIdentifier("");
-                      setGroupName("");
-                      setSelectedTournaments((prev) =>
-                        prev.filter((tid) => {
-                          const tour = tournaments.find((t) => t._id === tid);
-                          return tour && (tour.type === "International" || tour.type !== "League");
-                        })
-                      );
-                    } else if (val === "League") {
-                      setSelectedTournaments((prev) =>
-                        prev.filter((tid) => {
-                          const tour = tournaments.find((t) => t._id === tid);
-                          return tour && tour.type === "League";
-                        })
-                      );
-                    }
-                  }}
-                  placeholder="Select Team Type"
-                  options={[
-                    { value: "National", label: "National Team" },
-                    { value: "League", label: "Club / League Franchise" },
-                  ]}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>{type === "League" ? "City" : type === "National" ? "Country" : "City / Country"}</label>
+                <label>
+                  {type === "League" ? "City" : type === "National" ? "Country" : "City / Country"}
+                </label>
                 <input
                   className="form-control"
                   type="text"
@@ -418,8 +410,21 @@ export default function CreateTeamModal() {
                   }
                 />
               </div>
+
+              <div className="form-group">
+                <label>Era Status</label>
+                <label className="checkbox-label h-10 px-3 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)]">
+                  <input
+                    type="checkbox"
+                    checked={isCurrent}
+                    onChange={(e) => setIsCurrent(e.target.checked)}
+                  />
+                  <span>Current Active Version</span>
+                </label>
+              </div>
             </div>
 
+            {/* Row 4: Associated Competitions */}
             <div className="form-group">
               <div className="flex items-center justify-between">
                 <label>Associated Competitions</label>
@@ -443,7 +448,7 @@ export default function CreateTeamModal() {
                     ? "Select team type first"
                     : availableTournamentsToAdd.length === 0
                     ? "No available competitions"
-                    : "+ Add Competition..."
+                    : "Select & add competition…"
                 }
                 options={availableTournamentsToAdd.map((t) => ({
                   value: t._id,
@@ -451,6 +456,7 @@ export default function CreateTeamModal() {
                   logo: t.imageUrl,
                 }))}
                 disabled={!sport || availableTournamentsToAdd.length === 0}
+                searchable
               />
 
               {selectedTournaments.length > 0 && (
@@ -477,78 +483,97 @@ export default function CreateTeamModal() {
               )}
             </div>
 
+            {/* Row 5: Collapsible Franchise / Ownership Group (Only for Club Teams) */}
             {type !== "National" && (
-              <div className="form-group-card space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold text-[var(--text)] block">
-                      Franchise / Ownership Group (Optional)
+              <div className="form-group-card">
+                <button
+                  type="button"
+                  onClick={() => setShowGroupSection((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Globe size={14} className="text-[#fbbf24] shrink-0" />
+                    <span className="text-xs font-semibold text-[var(--text)] truncate">
+                      Franchise / Ownership Group
                     </span>
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      Link sister clubs under one network
-                    </span>
+                    {groupName && (
+                      <span className="studio-pill gold !text-[10px] !py-0.5">{groupName}</span>
+                    )}
                   </div>
-                  {(groupName || groupIdentifier) && (
-                    <button
-                      type="button"
-                      className="btn-studio btn-ghost !h-7 !px-2 !text-xs"
-                      onClick={() => {
-                        setGroupName("");
-                        setGroupIdentifier("");
-                      }}
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
+                  <ChevronDown
+                    size={15}
+                    className={`text-[var(--text-muted)] transition-transform ${
+                      showGroupSection ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="form-group">
-                    <label htmlFor="group-name">Group Display Name</label>
-                    <input
-                      id="group-name"
-                      className="form-control"
-                      type="text"
-                      placeholder="e.g. City Football Group"
-                      value={groupName}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setGroupName(val);
-                        if (!val.trim()) {
-                          setGroupIdentifier("");
-                          return;
-                        }
-                        const matched = existingGroups.find(
-                          (g) => g.name.toLowerCase() === val.toLowerCase()
-                        );
-                        if (matched) setGroupIdentifier(matched.id);
-                        else {
-                          setGroupIdentifier(
-                            val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-                          );
-                        }
-                      }}
-                      list="existing-group-names"
-                    />
-                    <datalist id="existing-group-names">
-                      {existingGroups.map((g) => (
-                        <option key={g.id} value={g.name} />
-                      ))}
-                    </datalist>
-                  </div>
+                {showGroupSection && (
+                  <div className="pt-3 mt-3 border-t border-[var(--border)] space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="form-group">
+                        <label htmlFor="group-name">Group Display Name</label>
+                        <input
+                          id="group-name"
+                          className="form-control"
+                          type="text"
+                          placeholder="e.g. City Football Group"
+                          value={groupName}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setGroupName(val);
+                            if (!val.trim()) {
+                              setGroupIdentifier("");
+                              return;
+                            }
+                            const matched = existingGroups.find(
+                              (g) => g.name.toLowerCase() === val.toLowerCase()
+                            );
+                            if (matched) setGroupIdentifier(matched.id);
+                            else {
+                              setGroupIdentifier(
+                                val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+                              );
+                            }
+                          }}
+                          list="existing-group-names"
+                        />
+                        <datalist id="existing-group-names">
+                          {existingGroups.map((g) => (
+                            <option key={g.id} value={g.name} />
+                          ))}
+                        </datalist>
+                      </div>
 
-                  <div className="form-group">
-                    <label htmlFor="group-identifier">Group Slug</label>
-                    <input
-                      id="group-identifier"
-                      className="form-control"
-                      type="text"
-                      placeholder="e.g. city-football-group"
-                      value={groupIdentifier}
-                      onChange={(e) => setGroupIdentifier(e.target.value)}
-                    />
+                      <div className="form-group">
+                        <label htmlFor="group-identifier">Group Slug</label>
+                        <input
+                          id="group-identifier"
+                          className="form-control"
+                          type="text"
+                          placeholder="e.g. city-football-group"
+                          value={groupIdentifier}
+                          onChange={(e) => setGroupIdentifier(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {(groupName || groupIdentifier) && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          className="text-xs text-[var(--text-muted)] hover:text-[#fca5a5] cursor-pointer"
+                          onClick={() => {
+                            setGroupName("");
+                            setGroupIdentifier("");
+                          }}
+                        >
+                          Clear Group
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
             )}
           </div>

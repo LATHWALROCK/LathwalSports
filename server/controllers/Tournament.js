@@ -1,4 +1,6 @@
-const Tournament = require("../models/Tournament")
+const Tournament = require("../models/Tournament");
+const League = require("../models/League");
+const Team = require("../models/Team");
 const cloudinary = require("cloudinary").v2;
 
 exports.createTournament = async (req, res) => {
@@ -182,14 +184,14 @@ exports.updateTournament = async (req, res) => {
 exports.deleteTournament = async (req, res) => {
     try {
         const { name, _id } = req.body;
-        if (!name) {
+        if (!_id) {
             return res.status(400).json({
                 success: false,
-                message: "Tournament name is required",
+                message: "Tournament ID is required",
             });
         }
 
-        const deletedTournament = await Tournament.findOneAndDelete({ _id });
+        const deletedTournament = await Tournament.findByIdAndDelete(_id);
 
         if (!deletedTournament) {
             return res.status(404).json({
@@ -198,15 +200,26 @@ exports.deleteTournament = async (req, res) => {
             });
         }
 
+        // Cascade delete all editions belonging to this tournament
+        const deletedLeagues = await League.deleteMany({ tournament: _id });
+
+        // Clean up dangling tournament references on Team documents
+        await Team.updateMany({ tournaments: _id }, { $pull: { tournaments: _id } });
+        await Team.updateMany({ tournament: _id }, { $unset: { tournament: "" } });
+
+        const deletedCount = deletedLeagues.deletedCount || 0;
+        const label = deletedTournament.name || name || "Tournament";
+
         return res.status(200).json({
             success: true,
-            message: `Tournament '${name}' deleted successfully`,
+            deletedEditionsCount: deletedCount,
+            message: `Deleted '${label}' and ${deletedCount} edition${deletedCount === 1 ? "" : "s"} successfully`,
         });
     } catch (error) {
-        console.error(error);
+        console.error("DELETE TOURNAMENT ERROR:", error);
         return res.status(500).json({
             success: false,
-            message: "Server error while deleting sport",
+            message: "Server error while deleting tournament",
         });
     }
 }

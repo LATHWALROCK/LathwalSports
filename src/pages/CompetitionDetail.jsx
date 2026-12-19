@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useSports } from "../context/SportsContext";
 import Logo from "../components/Logo";
 import Skeleton from "../components/Skeleton";
-import { Plus, Edit2, Trash2, Trophy, Calendar, Crown, ArrowLeft } from "lucide-react";
+import { Plus, Edit2, Trash2, Trophy, Crown, ArrowLeft, ChevronDown } from "lucide-react";
 import {
   formatLocation,
   extractEditionYear,
@@ -14,6 +14,7 @@ import {
 
 export default function CompetitionDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const {
     tournaments,
     teams,
@@ -24,9 +25,10 @@ export default function CompetitionDetail() {
     openEditEditionModal,
     openEditTournamentModal,
     openDeleteConfirmModal,
+    openDeleteTournamentModal,
   } = useSports();
 
-  const [historyView, setHistoryView] = useState("timeline"); // "timeline" | "summary"
+  const [summaryOpen, setSummaryOpen] = useState(false);
 
   const tournament = tournaments.find((t) => t._id === id);
 
@@ -87,18 +89,6 @@ export default function CompetitionDetail() {
     },
     [teams, tournament, eraMaxYearMap]
   );
-
-  const timelineEditions = useMemo(() => {
-    return compEditions.map((edition) => {
-      const winPos = edition.teams?.find((t) => t.position === 1);
-      const ruPos = edition.teams?.find((t) => t.position === 2);
-      return {
-        ...edition,
-        winner: resolveTeam(winPos?.team),
-        runnerUp: resolveTeam(ruPos?.team),
-      };
-    });
-  }, [compEditions, resolveTeam]);
 
   const summaryLeaderboard = useMemo(() => {
     const tallyMap = new Map();
@@ -233,6 +223,29 @@ export default function CompetitionDetail() {
           }}
         />
 
+        {isAdmin && (
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openEditTournamentModal(tournament)}
+              className="btn-icon edit"
+              title="Edit competition"
+              aria-label="Edit competition"
+            >
+              <Edit2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => openDeleteTournamentModal(tournament, () => navigate("/"))}
+              className="btn-icon del"
+              title="Delete competition and all editions"
+              aria-label="Delete competition"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        )}
+
         <div className="relative z-10 p-5 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
           <Logo url={tournament.imageUrl} label={tournament.name} size="xl" />
 
@@ -242,17 +255,6 @@ export default function CompetitionDetail() {
               <span className="studio-pill">
                 {tournament.type === "League" ? "Club League" : "International"}
               </span>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => openEditTournamentModal(tournament)}
-                  className="btn-studio btn-psn !h-7 !px-2.5 !text-xs"
-                  title="Edit competition details"
-                >
-                  <Edit2 size={12} />
-                  <span>Edit Competition</span>
-                </button>
-              )}
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
@@ -296,37 +298,8 @@ export default function CompetitionDetail() {
             </div>
             <div>
               <h2 className="section-title">Winners &amp; Runners-up</h2>
-              <span className="section-count">
-                {historyView === "timeline" ? "Newest-first timeline" : "All-time honours table"}
-              </span>
+              <span className="section-count">All-time records &amp; honours summary</span>
             </div>
-          </div>
-
-          <div className="inline-flex items-center bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] p-1 gap-1">
-            <button
-              type="button"
-              className={`px-3 py-1.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                historyView === "timeline"
-                  ? "bg-[var(--accent)] text-white"
-                  : "text-[var(--text-muted)] hover:text-white"
-              }`}
-              onClick={() => setHistoryView("timeline")}
-            >
-              <Calendar size={14} />
-              <span>Timeline</span>
-            </button>
-            <button
-              type="button"
-              className={`px-3 py-1.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                historyView === "summary"
-                  ? "bg-[var(--accent)] text-white"
-                  : "text-[var(--text-muted)] hover:text-white"
-              }`}
-              onClick={() => setHistoryView("summary")}
-            >
-              <Crown size={14} />
-              <span>All-Time Summary</span>
-            </button>
           </div>
         </div>
 
@@ -423,186 +396,138 @@ export default function CompetitionDetail() {
           </div>
         </div>
 
-        {/* Compact Newest-First Timeline */}
-        {historyView === "timeline" && (
-          <div>
-            {timelineEditions.length === 0 ? (
-              <div className="p-8 text-center rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-muted)]">
-                <Calendar size={26} className="mx-auto mb-2 opacity-40" />
-                No tournament editions recorded yet.
-              </div>
-            ) : (
-              <div className="comp-timeline-scroll">
-                <div className="comp-timeline-track">
-                  {timelineEditions.map((edition, idx) => {
-                    const win = edition.winner;
-                    const ru = edition.runnerUp;
-                    const isShared = edition.shared;
+        {/* Collapsible All-Time Summary (Collapsed by default) */}
+        <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setSummaryOpen((prev) => !prev)}
+            aria-expanded={summaryOpen}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Crown size={16} className="text-[#fbbf24] shrink-0" />
+              <span className="text-sm font-bold text-[var(--text)]">All-Time Summary</span>
+              <span className="studio-pill tabular-nums">
+                {summaryLeaderboard.length} {summaryLeaderboard.length === 1 ? "Finalist" : "Finalists"}
+              </span>
+            </div>
 
-                    return (
-                      <div className="comp-timeline-node" key={edition._id || idx}>
-                        <div className="comp-node-dot" />
-                        <span className="comp-node-badge">{edition.season || edition.year}</span>
+            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] shrink-0">
+              <span className="hidden sm:inline font-medium">
+                {summaryOpen ? "Hide table" : "View full table"}
+              </span>
+              <ChevronDown
+                size={16}
+                className={`transition-transform duration-200 ${summaryOpen ? "rotate-180" : ""}`}
+              />
+            </div>
+          </button>
 
-                        <div className="comp-timeline-card">
-                          {win ? (
-                            <Link
-                              to={`/team/${win._id}`}
-                              className="comp-timeline-row"
-                              title={`Winner: ${win.name}`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Logo url={win.imageUrl} label={win.name} size="xs" />
-                                <span className="text-xs font-semibold text-[var(--text)] truncate">
-                                  {win.name}
-                                </span>
-                              </div>
-                              <span className="studio-pill gold !px-1.5 !py-0.5 !text-[10px]">W</span>
-                            </Link>
-                          ) : (
-                            <div className="comp-timeline-row text-xs text-[var(--text-muted)]">
-                              Winner not set
-                            </div>
-                          )}
-
-                          {ru ? (
-                            <Link
-                              to={`/team/${ru._id}`}
-                              className="comp-timeline-row"
-                              title={isShared ? `Joint Winner: ${ru.name}` : `Runner-up: ${ru.name}`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Logo url={ru.imageUrl} label={ru.name} size="xs" />
-                                <span className="text-xs font-medium text-[var(--text-muted)] truncate">
-                                  {ru.name}
-                                </span>
-                              </div>
-                              <span
-                                className={`studio-pill ${isShared ? "gold" : ""} !px-1.5 !py-0.5 !text-[10px]`}
-                              >
-                                {isShared ? "W" : "RU"}
-                              </span>
-                            </Link>
-                          ) : (
-                            <div className="comp-timeline-row text-xs text-[var(--text-muted)]">
-                              Runner-up not set
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+          {summaryOpen && (
+            <div className="border-t border-[var(--border)]">
+              {summaryLeaderboard.length === 0 ? (
+                <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+                  <Crown size={26} className="mx-auto mb-2 opacity-40" />
+                  No tournament honours recorded yet.
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="comp-summary-table">
+                    <thead>
+                      <tr>
+                        <th className="w-12 text-center">#</th>
+                        <th className="min-w-[210px]">Club / National Team</th>
+                        <th className="text-center w-24">Titles</th>
+                        <th className="text-center w-20">RU</th>
+                        <th className="text-center w-20">Finals</th>
+                        <th className="min-w-[240px]">Winning Seasons</th>
+                        <th className="min-w-[200px] hidden sm:table-cell">Runner-up Seasons</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summaryLeaderboard.map((item, idx) => {
+                        const totalFinals = item.wins.length + item.runnerUps.length;
+                        const isTop1 = idx === 0 && item.wins.length > 0;
+                        const isTop2 = idx === 1 && item.wins.length > 0;
+                        const isTop3 = idx === 2 && item.wins.length > 0;
+                        const location = formatLocation(item.team.city, item.team.country);
 
-        {/* All-Time Summary Table (All seasons displayed with proper gaps, no +N truncation) */}
-        {historyView === "summary" && (
-          <div>
-            {summaryLeaderboard.length === 0 ? (
-              <div className="p-8 text-center rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-muted)]">
-                <Crown size={26} className="mx-auto mb-2 opacity-40" />
-                No tournament honours recorded yet.
-              </div>
-            ) : (
-              <div className="comp-summary-table-wrap">
-                <table className="comp-summary-table">
-                  <thead>
-                    <tr>
-                      <th className="w-12 text-center">#</th>
-                      <th className="min-w-[210px]">Club / National Team</th>
-                      <th className="text-center w-24">Titles</th>
-                      <th className="text-center w-20">RU</th>
-                      <th className="text-center w-20">Finals</th>
-                      <th className="min-w-[240px]">Winning Seasons</th>
-                      <th className="min-w-[200px] hidden sm:table-cell">Runner-up Seasons</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summaryLeaderboard.map((item, idx) => {
-                      const totalFinals = item.wins.length + item.runnerUps.length;
-                      const isTop1 = idx === 0 && item.wins.length > 0;
-                      const isTop2 = idx === 1 && item.wins.length > 0;
-                      const isTop3 = idx === 2 && item.wins.length > 0;
-                      const location = formatLocation(item.team.city, item.team.country);
-
-                      return (
-                        <tr key={item.team._id || idx} className={isTop1 ? "row-leader" : ""}>
-                          <td className="text-center tabular-nums font-bold">
-                            {isTop1 ? "🥇" : isTop2 ? "🥈" : isTop3 ? "🥉" : `#${idx + 1}`}
-                          </td>
-                          <td>
-                            <Link
-                              to={`/team/${item.team._id}`}
-                              className="flex items-center gap-3 group"
-                            >
-                              <Logo url={item.team.imageUrl} label={item.team.name} size="sm" />
-                              <div className="min-w-0">
-                                <span className="block font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                                  {item.team.name}
-                                </span>
-                                {location && (
-                                  <span className="block text-xs text-[var(--text-muted)] truncate">
-                                    {location}
+                        return (
+                          <tr key={item.team._id || idx} className={isTop1 ? "row-leader" : ""}>
+                            <td className="text-center tabular-nums font-bold">
+                              {isTop1 ? "🥇" : isTop2 ? "🥈" : isTop3 ? "🥉" : `#${idx + 1}`}
+                            </td>
+                            <td>
+                              <Link
+                                to={`/team/${item.team._id}`}
+                                className="flex items-center gap-3 group"
+                              >
+                                <Logo url={item.team.imageUrl} label={item.team.name} size="sm" />
+                                <div className="min-w-0">
+                                  <span className="block font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                                    {item.team.name}
                                   </span>
-                                )}
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="text-center tabular-nums">
-                            {item.wins.length > 0 ? (
-                              <span className="studio-pill gold">{item.wins.length}</span>
-                            ) : (
-                              <span className="text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                          <td className="text-center tabular-nums">
-                            {item.runnerUps.length > 0 ? (
-                              <span className="studio-pill">{item.runnerUps.length}</span>
-                            ) : (
-                              <span className="text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                          <td className="text-center tabular-nums font-semibold text-[var(--text)]">
-                            {totalFinals}
-                          </td>
-                          <td>
-                            {item.wins.length > 0 ? (
-                              <div className="season-pills-list">
-                                {item.wins.map((w, wIdx) => (
-                                  <span key={wIdx} className="season-pill win">
-                                    {w.year}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                          <td className="hidden sm:table-cell">
-                            {item.runnerUps.length > 0 ? (
-                              <div className="season-pills-list">
-                                {item.runnerUps.map((ru, ruIdx) => (
-                                  <span key={ruIdx} className="season-pill ru">
-                                    {ru.year}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
+                                  {location && (
+                                    <span className="block text-xs text-[var(--text-muted)] truncate">
+                                      {location}
+                                    </span>
+                                  )}
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="text-center tabular-nums">
+                              {item.wins.length > 0 ? (
+                                <span className="studio-pill gold">{item.wins.length}</span>
+                              ) : (
+                                <span className="text-[var(--text-muted)]">—</span>
+                              )}
+                            </td>
+                            <td className="text-center tabular-nums">
+                              {item.runnerUps.length > 0 ? (
+                                <span className="studio-pill">{item.runnerUps.length}</span>
+                              ) : (
+                                <span className="text-[var(--text-muted)]">—</span>
+                              )}
+                            </td>
+                            <td className="text-center tabular-nums font-semibold text-[var(--text)]">
+                              {totalFinals}
+                            </td>
+                            <td>
+                              {item.wins.length > 0 ? (
+                                <div className="season-pills-list">
+                                  {item.wins.map((w, wIdx) => (
+                                    <span key={wIdx} className="season-pill win">
+                                      {w.year}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[var(--text-muted)]">—</span>
+                              )}
+                            </td>
+                            <td className="hidden sm:table-cell">
+                              {item.runnerUps.length > 0 ? (
+                                <div className="season-pills-list">
+                                  {item.runnerUps.map((ru, ruIdx) => (
+                                    <span key={ruIdx} className="season-pill ru">
+                                      {ru.year}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[var(--text-muted)]">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Roll of Honour Editions Grid */}
@@ -646,7 +571,7 @@ export default function CompetitionDetail() {
         />
 
         {compEditions.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {compEditions.map((edition) => {
               const winTeam = edition.teams?.find((t) => t.position === 1)?.team;
               const ruTeam = edition.teams?.find((t) => t.position === 2)?.team;
@@ -657,59 +582,72 @@ export default function CompetitionDetail() {
                   (t.team?._id || t.team) !== (winTeam?._id || winTeam) &&
                   (t.team?._id || t.team) !== (ruTeam?._id || ruTeam)
               );
+              const totalTeams = (edition.teams || []).length;
 
               return (
                 <div
                   key={edition._id}
-                  className="p-4 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] space-y-3.5"
+                  className="p-3.5 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-hover)] transition-colors space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                  {/* Compact Header Row */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <Logo
                         url={edition.leagueImageUrl || tournament.imageUrl}
                         label={edition.name}
                         size="md"
                       />
-                      <div className="min-w-0">
-                        <span className="studio-pill gold tabular-nums">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-base font-bold text-[var(--text)] tabular-nums">
                           {edition.season || edition.year}
                         </span>
-                        <span className="block text-xs text-[var(--text-muted)] mt-1 truncate">
-                          {edition.name}
-                        </span>
+                        {edition.shared && (
+                          <span className="studio-pill gold !text-[10px] !py-0.5">Shared</span>
+                        )}
                       </div>
                     </div>
 
-                    {isAdmin && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          className="btn-icon edit"
-                          title="Edit edition"
-                          onClick={() => openEditEditionModal(edition)}
-                        >
-                          <Edit2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-icon del"
-                          title="Delete edition"
-                          onClick={() => openDeleteConfirmModal(edition)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    )}
+                    <div className="card-top-right !items-center">
+                      {isAdmin && (
+                        <div className="card-admin-actions !mt-0">
+                          <button
+                            type="button"
+                            className="btn-icon edit"
+                            title="Edit edition"
+                            onClick={() => openEditEditionModal(edition)}
+                          >
+                            <Edit2 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-icon del"
+                            title="Delete edition"
+                            onClick={() => openDeleteConfirmModal(edition)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )}
+                      {totalTeams > 0 && (
+                        <span className="studio-pill tabular-nums">
+                          {totalTeams} {totalTeams === 1 ? "Team" : "Teams"}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Winner & Runner-up Podium */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="p-3 rounded-[var(--radius)] bg-[var(--surface2)] border border-[rgba(245,158,11,0.28)]">
-                      <span className="stat-kicker text-[#fbbf24] block mb-2">Champions</span>
+                  {/* Unified Split Podium Row */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
+                    <div className="px-3 py-2.5 min-w-0">
+                      <span className="stat-kicker !text-[#fbbf24] block mb-1.5">Champions</span>
                       {winTeam ? (
-                        <Link to={`/team/${winTeam._id}`} className="flex items-center gap-2.5 group">
-                          <Logo url={winTeam.imageUrl} label={winTeam.name} size="sm" />
-                          <span className="text-sm font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                        <Link
+                          to={`/team/${winTeam._id}`}
+                          className="flex items-center gap-2.5 group min-w-0"
+                          title={winTeam.name}
+                        >
+                          <Logo url={winTeam.imageUrl} label={winTeam.name} size="md" />
+                          <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
                             {winTeam.name}
                           </span>
                         </Link>
@@ -718,52 +656,49 @@ export default function CompetitionDetail() {
                       )}
                     </div>
 
-                    <div
-                      className={`p-3 rounded-[var(--radius)] bg-[var(--surface2)] border ${
-                        edition.shared ? "border-[rgba(245,158,11,0.28)]" : "border-[var(--border)]"
-                      }`}
-                    >
+                    <div className="px-3 py-2.5 min-w-0">
                       <span
-                        className={`stat-kicker block mb-2 ${
-                          edition.shared ? "text-[#fbbf24]" : ""
+                        className={`stat-kicker block mb-1.5 ${
+                          edition.shared ? "!text-[#fbbf24]" : ""
                         }`}
                       >
                         {edition.shared ? "Joint Champions" : "Runner-up"}
                       </span>
                       {ruTeam ? (
-                        <Link to={`/team/${ruTeam._id}`} className="flex items-center gap-2.5 group">
-                          <Logo url={ruTeam.imageUrl} label={ruTeam.name} size="sm" />
-                          <span className="text-sm font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                        <Link
+                          to={`/team/${ruTeam._id}`}
+                          className="flex items-center gap-2.5 group min-w-0"
+                          title={ruTeam.name}
+                        >
+                          <Logo url={ruTeam.imageUrl} label={ruTeam.name} size="md" />
+                          <span className="text-[13px] font-medium text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
                             {ruTeam.name}
                           </span>
                         </Link>
                       ) : (
-                        <span className="text-xs text-[var(--text-muted)]">None recorded</span>
+                        <span className="text-xs text-[var(--text-muted)]">—</span>
                       )}
                     </div>
                   </div>
 
+                  {/* Crest-Only Participants Strip */}
                   {otherParticipants.length > 0 && (
-                    <div className="pt-2.5 border-t border-[var(--border)]">
-                      <span className="stat-kicker block mb-2 tabular-nums">
-                        Participants ({otherParticipants.length})
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {otherParticipants.map((p) => {
-                          const pTeam = p.team;
-                          if (!pTeam || typeof pTeam !== "object") return null;
-                          return (
-                            <Link
-                              key={pTeam._id}
-                              to={`/team/${pTeam._id}`}
-                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[7px] bg-[var(--surface2)] border border-[var(--border)] hover:border-[var(--border-hover)] text-xs text-[var(--text)]"
-                            >
-                              <Logo url={pTeam.imageUrl} label={pTeam.name} size="xs" />
-                              <span>{pTeam.name}</span>
-                            </Link>
-                          );
-                        })}
-                      </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {otherParticipants.map((p) => {
+                        const pTeam = p.team;
+                        if (!pTeam || typeof pTeam !== "object") return null;
+                        return (
+                          <Link
+                            key={pTeam._id}
+                            to={`/team/${pTeam._id}`}
+                            className="transition-transform hover:scale-110"
+                            title={pTeam.name}
+                            aria-label={pTeam.name}
+                          >
+                            <Logo url={pTeam.imageUrl} label={pTeam.name} size="compact" />
+                          </Link>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

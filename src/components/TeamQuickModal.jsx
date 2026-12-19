@@ -63,6 +63,16 @@ export default function TeamQuickModal({ team, onClose }) {
                 </button>
               )}
             </div>
+
+            <Link
+              to={`/team/${team._id}`}
+              onClick={onClose}
+              className="gd-float-btn !w-8 !p-0"
+              title="Open Team Profile"
+              aria-label="Open Team Profile"
+            >
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
         </div>
 
@@ -77,7 +87,7 @@ export default function TeamQuickModal({ team, onClose }) {
 
         <h2 className="gd-title">{team.name}</h2>
 
-        <div className="modal-body pt-3">
+        <div className="modal-body pt-3 pb-5">
           {/* Unified Telemetry Grid */}
           <div className="gd-meta-grid">
             <div className="gd-meta-cell">
@@ -134,17 +144,6 @@ export default function TeamQuickModal({ team, onClose }) {
               {participations} {participations === 1 ? "Edition" : "Editions"}
             </span>
           </div>
-        </div>
-
-        <div className="modal-footer">
-          <Link
-            to={`/team/${team._id}`}
-            onClick={onClose}
-            className="btn-studio btn-primary w-full"
-          >
-            <span>Open Team Profile</span>
-            <ArrowUpRight size={15} />
-          </Link>
         </div>
       </div>
     </div>

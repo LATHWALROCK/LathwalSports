@@ -230,12 +230,17 @@ export default function Teams() {
               {isAdmin && (
                 <button
                   type="button"
-                  onClick={() => openCreateTeamModal({ role: "general" })}
-                  className="btn-studio btn-primary !h-7 !w-7 !p-0"
-                  title="Add Team"
-                  aria-label="Add Team"
+                  onClick={() =>
+                    openCreateTeamModal({
+                      role: "general",
+                      sportId: selectedSport !== "all" ? selectedSport : "",
+                    })
+                  }
+                  className="btn-studio btn-primary !h-7 !px-2.5 !text-[11px]"
+                  title="Add new team"
                 >
-                  <Plus size={14} />
+                  <Plus size={12} />
+                  <span>Team</span>
                 </button>
               )}
             </div>

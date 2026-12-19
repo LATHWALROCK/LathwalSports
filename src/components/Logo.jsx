@@ -3,6 +3,7 @@ import { initials, sizedUrl, hashTitle } from "../utils/helpers";
 
 const SIZES_PX = {
   xs: 48,
+  compact: 56,
   sm: 64,
   md: 96,
   lg: 144,

@@ -6,7 +6,7 @@ import { tournamentEndpoints } from "../../services/apis";
 import { fileToDataUrl } from "../../utils/helpers";
 import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
 import Picklist from "../Picklist";
-import { X, Upload, Trash2 } from "lucide-react";
+import { Upload, Trash2 } from "lucide-react";
 
 /**
  * Competition Studio Modal (MD GameModal blurred stage + interactive square cover dropzone)
@@ -129,22 +129,14 @@ export default function CreateTournamentModal() {
             <span className="gd-float-btn pointer-events-none">
               {isEditing ? "Edit Competition" : "New Competition"}
             </span>
-            <button
-              type="button"
-              className="gd-float-btn"
-              onClick={closeCreateTournamentModal}
-              aria-label="Close"
-            >
-              <X size={15} />
-            </button>
           </div>
         </div>
 
         {/* Interactive Square Dropzone Trigger */}
         <div
           className={`gd-cover-overlap studio-sm cursor-pointer transition-all ${
-            dragOver ? "ring-2 ring-[var(--accent)] scale-[1.02]" : ""
-          }`}
+            !preview ? "is-empty" : ""
+          } ${dragOver ? "ring-2 ring-[var(--accent)] scale-[1.02]" : ""}`}
           onClick={() => fileInputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
@@ -178,9 +170,9 @@ export default function CreateTournamentModal() {
               </button>
             </>
           ) : (
-            <div className="text-center text-[#1a1a24] px-2">
-              <Upload size={24} className="mx-auto mb-1 opacity-70" />
-              <span className="text-[11px] font-bold block leading-tight">Upload Logo</span>
+            <div className="text-center px-2">
+              <Upload size={22} className="mx-auto mb-1 opacity-80" />
+              <span className="text-[11px] font-semibold block leading-tight">Upload Logo</span>
             </div>
           )}
         </div>

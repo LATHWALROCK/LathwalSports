@@ -322,41 +322,31 @@ button {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-muted);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 15, 19, 0.78);
+  color: #ffffff;
   cursor: pointer;
   transition: all var(--transition);
 }
 
 .btn-icon:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.09);
-  border-color: var(--border-hover);
+  color: #ffffff;
+  background: #09090d;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
-.btn-icon.edit {
-  border-color: rgba(96, 165, 250, 0.35);
-  background: rgba(96, 165, 250, 0.12);
-  color: #60a5fa;
-}
-
-.btn-icon.edit:hover {
-  color: #93c5fd;
-  border-color: rgba(147, 197, 253, 0.65);
-  background: rgba(96, 165, 250, 0.22);
-}
-
+.btn-icon.edit,
 .btn-icon.del {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(15, 15, 19, 0.78);
+  color: #ffffff;
 }
 
+.btn-icon.edit:hover,
 .btn-icon.del:hover {
-  color: #fecaca;
-  border-color: rgba(248, 113, 113, 0.65);
-  background: rgba(239, 68, 68, 0.22);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.34);
+  background: #09090d;
 }
 
 /* ===================================================
@@ -459,6 +449,7 @@ button {
 }
 
 .logo.xs { --s: 24px; border-radius: 6px; padding: 2px; }
+.logo.compact { --s: 28px; border-radius: 7px; padding: 2.5px; }
 .logo.sm { --s: 34px; border-radius: 8px; padding: 3px; }
 .logo.md { --s: 48px; border-radius: 10px; padding: 5px; }
 .logo.lg { --s: 72px; border-radius: 12px; padding: 7px; }
@@ -991,10 +982,9 @@ a.stat-lead-card:hover {
 .gd-stage {
   position: relative;
   height: 136px;
-  background: var(--surface2);
+  background: var(--surface);
   overflow: hidden;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border);
 }
 
 .gd-stage.compact {
@@ -1018,7 +1008,7 @@ a.stat-lead-card:hover {
   background: linear-gradient(
     to bottom,
     rgba(15, 15, 19, 0.22) 0%,
-    rgba(26, 26, 36, 0.96) 100%
+    rgba(26, 26, 36, 1) 100%
   );
   pointer-events: none;
 }
@@ -1078,6 +1068,17 @@ a.stat-lead-card:hover {
   height: 138px;
   margin-top: -72px;
   padding: 12px;
+}
+
+.gd-cover-overlap.is-empty {
+  background: var(--surface2);
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  color: var(--text-muted);
+}
+
+.gd-cover-overlap.is-empty:hover {
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .gd-cover-overlap img {

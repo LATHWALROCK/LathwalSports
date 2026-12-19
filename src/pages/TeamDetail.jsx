@@ -199,36 +199,35 @@ export default function TeamDetail() {
           }}
         />
 
+        {isAdmin && (
+          <button
+            type="button"
+            className="btn-icon edit absolute top-4 right-4 z-20"
+            onClick={() => openEditTeamModal(currentVersion)}
+            title="Edit team"
+            aria-label="Edit team"
+          >
+            <Edit2 size={14} />
+          </button>
+        )}
+
         <div className="relative z-10 p-5 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
           <Logo url={currentVersion.imageUrl} label={currentVersion.name} size="xl" />
 
           <div className="flex-1 min-w-0 text-center sm:text-left">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <span className="studio-pill green">{currentVersion.sport?.name || "Sport"}</span>
-                  <span className="studio-pill">
-                    {currentVersion.type === "National" ? "National Team" : "Club / League"}
-                  </span>
-                  {locationDisplay && <span className="studio-pill cyan">{locationDisplay}</span>}
-                  {currentGroupId && <span className="studio-pill gold">{currentGroupName}</span>}
-                </div>
-
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
-                  {currentVersion.name}
-                </h1>
+            <div>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span className="studio-pill green">{currentVersion.sport?.name || "Sport"}</span>
+                <span className="studio-pill">
+                  {currentVersion.type === "National" ? "National Team" : "Club / League"}
+                </span>
+                {locationDisplay && <span className="studio-pill cyan">{locationDisplay}</span>}
+                {currentGroupId && <span className="studio-pill gold">{currentGroupName}</span>}
               </div>
 
-              {isAdmin && (
-                <button
-                  type="button"
-                  className="btn-studio btn-psn self-center sm:self-start"
-                  onClick={() => openEditTeamModal(currentVersion)}
-                >
-                  <Edit2 size={13} />
-                  <span>Edit Team</span>
-                </button>
-              )}
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
+                {currentVersion.name}
+              </h1>
             </div>
 
             {associatedTournaments.length > 0 && (
@@ -371,7 +370,23 @@ export default function TeamDetail() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="studio-pill tabular-nums">{era.eraDisplay}</span>
-                    {era.isCurrent && <span className="studio-pill green">Active</span>}
+
+                    <div className="card-top-right !items-center">
+                      {isAdmin && (
+                        <div className="card-admin-actions !mt-0">
+                          <button
+                            type="button"
+                            className="btn-icon edit"
+                            onClick={() => openEditTeamModal(era)}
+                            title={`Edit ${era.name} (${era.eraDisplay})`}
+                            aria-label={`Edit ${era.name}`}
+                          >
+                            <Edit2 size={13} />
+                          </button>
+                        </div>
+                      )}
+                      {era.isCurrent && <span className="studio-pill green">Active</span>}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -390,17 +405,6 @@ export default function TeamDetail() {
                       )}
                     </div>
                   </div>
-
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      className="btn-studio btn-psn w-full !h-8 !text-xs"
-                      onClick={() => openEditTeamModal(era)}
-                    >
-                      <Edit2 size={12} />
-                      <span>Edit Era</span>
-                    </button>
-                  )}
                 </div>
               );
             })}

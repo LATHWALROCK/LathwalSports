@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Trophy, Crown, ArrowUpRight, Plus } from "lucide-react";
+import { Edit2, Trash2, Trophy, Crown, ArrowUpRight, Plus } from "lucide-react";
 import Logo from "./Logo";
 import { useSports } from "../context/SportsContext";
 import { useOverlayClose, useEscapeClose } from "../hooks/useOverlayClose";
@@ -20,6 +20,7 @@ export default function CompetitionQuickModal({ tournament, onClose }) {
     isAdmin,
     openEditTournamentModal,
     openAddEditionModal,
+    openDeleteTournamentModal,
   } = useSports();
 
   const overlayHandlers = useOverlayClose(onClose, Boolean(tournament));
@@ -152,9 +153,31 @@ export default function CompetitionQuickModal({ tournament, onClose }) {
                   >
                     <Plus size={15} />
                   </button>
+                  <button
+                    type="button"
+                    className="gd-float-btn !w-8 !p-0"
+                    onClick={() => {
+                      onClose();
+                      openDeleteTournamentModal(tournament);
+                    }}
+                    title="Delete tournament"
+                    aria-label="Delete tournament"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </>
               )}
             </div>
+
+            <Link
+              to={`/competition/${tournament._id}`}
+              onClick={onClose}
+              className="gd-float-btn !w-8 !p-0"
+              title="Open Roll of Honour"
+              aria-label="Open Roll of Honour"
+            >
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
         </div>
 
@@ -173,7 +196,7 @@ export default function CompetitionQuickModal({ tournament, onClose }) {
 
         <h2 className="gd-title">{tournament.name}</h2>
 
-        <div className="modal-body pt-3">
+        <div className="modal-body pt-3 pb-5">
           {/* Unified Telemetry Grid */}
           <div className="gd-meta-grid">
             <div className="gd-meta-cell">
@@ -245,17 +268,6 @@ export default function CompetitionQuickModal({ tournament, onClose }) {
               </span>
             </div>
           )}
-        </div>
-
-        <div className="modal-footer">
-          <Link
-            to={`/competition/${tournament._id}`}
-            onClick={onClose}
-            className="btn-studio btn-primary w-full"
-          >
-            <span>Open Roll of Honour</span>
-            <ArrowUpRight size={15} />
-          </Link>
         </div>
       </div>
     </div>

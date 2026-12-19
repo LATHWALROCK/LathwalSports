@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
+import { useSports } from "../context/SportsContext";
 
 const SPORT_THEME_COLORS = [
   "#16a34a", // Played / Emerald
@@ -22,6 +23,7 @@ export default function StatsPanel({
   selectedSport = "all",
   onSelectSport,
 }) {
+  const { isAdmin, openCreateSportModal, openCreateTournamentModal } = useSports();
   // Compute sport distribution of competitions
   const sportCounts = sports
     .map((s, idx) => {
@@ -68,12 +70,39 @@ export default function StatsPanel({
       {/* Region 2: Library Split Card */}
       <div className="stat-split-card">
         <div className="stat-split-header">
-          <div className="flex items-center justify-between w-full gap-2.5">
+          <div className="flex items-center gap-2.5">
             <span className="stat-kicker">Competitions by sport</span>
             <span className="text-xs text-[var(--text-muted)] tabular-nums">
               {teamsCount} teams tracked
             </span>
           </div>
+
+          {isAdmin && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openCreateSportModal()}
+                className="btn-studio btn-ghost !h-7 !px-2.5 !text-[11px]"
+                title="Add or manage sports"
+              >
+                <Plus size={12} />
+                <span>Sport</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openCreateTournamentModal({
+                    sportId: selectedSport !== "all" ? selectedSport : "",
+                  })
+                }
+                className="btn-studio btn-primary !h-7 !px-2.5 !text-[11px]"
+                title="Add new tournament"
+              >
+                <Plus size={12} />
+                <span>Tournament</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Multi-segment Proportional Split Bar */}

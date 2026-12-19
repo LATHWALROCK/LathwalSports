@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { toast } from "react-hot-toast";
 import { useSports } from "../../context/SportsContext";
 import { apiConnector } from "../../services/apiConnector";
@@ -7,15 +7,15 @@ import { fileToDataUrl, startYear, endYear } from "../../utils/helpers";
 import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
 import Logo from "../Logo";
 import Picklist from "../Picklist";
-import { X, Upload, Plus } from "lucide-react";
+import { X, Upload, Trash2 } from "lucide-react";
 
+/**
+ * Edition Studio Modal (MD GameModal blurred stage + interactive poster dropzone)
+ */
 export default function AddEditionModal() {
   const {
     editionModal,
     closeEditionModal,
-    openCreateSportModal,
-    openCreateTournamentModal,
-    openCreateTeamModal,
     sports,
     tournaments,
     teams,
@@ -30,11 +30,12 @@ export default function AddEditionModal() {
   const [winnerId, setWinnerId] = useState("");
   const [runnerUpId, setRunnerUpId] = useState("");
   const [participants, setParticipants] = useState([]);
-  const [selectedParticipantId, setSelectedParticipantId] = useState("");
   const [shared, setShared] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef(null);
 
   const overlayHandlers = useOverlayClose(closeEditionModal, editionModal.isOpen);
   useEscapeClose(editionModal.isOpen, closeEditionModal, 200);
@@ -60,7 +61,6 @@ export default function AddEditionModal() {
           })
           .map((t) => ({ teamId: t.team?._id || t.team }));
         setParticipants(otherTeams);
-        setSelectedParticipantId("");
         setShared(!!e.shared);
         setPreview(e.leagueImageUrl || null);
         setImageFile(null);
@@ -71,7 +71,6 @@ export default function AddEditionModal() {
         setWinnerId("");
         setRunnerUpId("");
         setParticipants([]);
-        setSelectedParticipantId("");
         setShared(false);
         setImageFile(null);
         setPreview(null);
@@ -92,7 +91,6 @@ export default function AddEditionModal() {
         setWinnerId("");
         setRunnerUpId("");
         setParticipants([]);
-        setSelectedParticipantId("");
       }
     }
   }, [sport, tournament, tournaments]);
@@ -150,31 +148,41 @@ export default function AddEditionModal() {
     }
   };
 
-  const handleAddParticipant = () => {
-    if (!selectedParticipantId) return;
-    setParticipants((prev) => [...prev, { teamId: selectedParticipantId }]);
-    setSelectedParticipantId("");
+  const handleAddParticipant = (teamId) => {
+    if (!teamId) return;
+    setParticipants((prev) => {
+      if (prev.some((p) => p.teamId === teamId)) return prev;
+      return [...prev, { teamId }];
+    });
   };
 
   const handleRemoveParticipant = (indexToRemove) => {
     setParticipants((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
+  const processFile = async (file) => {
+    if (!file) return;
+    setImageFile(file);
+    const url = await fileToDataUrl(file);
+    setPreview(url);
+  };
+
   const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const url = await fileToDataUrl(file);
-      setPreview(url);
-    }
+    await processFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    await processFile(e.dataTransfer.files?.[0]);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!sport) return toast.error("Please select or create a sport");
-    if (!tournament) return toast.error("Please select or create a competition");
+    if (!sport) return toast.error("Please select a sport");
+    if (!tournament) return toast.error("Please select a competition");
     if (!season.trim()) return toast.error("Please enter edition season/year");
-    if (!winnerId) return toast.error("Please select or create the Winner team");
+    if (!winnerId) return toast.error("Please select the Winner team");
 
     const selectedTourObj = tournaments.find((t) => t._id === tournament);
     const tourName = selectedTourObj?.name || "Competition";
@@ -183,7 +191,7 @@ export default function AddEditionModal() {
       endYear(season) || startYear(season) || parseInt(season, 10) || new Date().getFullYear();
 
     setSubmitting(true);
-    const toastId = toast.loading(isEditing ? "Updating edition..." : "Adding edition...");
+    const toastId = toast.loading(isEditing ? "Updating edition..." : "Publishing edition...");
 
     try {
       const formData = new FormData();
@@ -239,6 +247,8 @@ export default function AddEditionModal() {
     }
   };
 
+  const stageImage = preview || selectedTour?.imageUrl || null;
+
   return (
     <div
       className="modal-overlay"
@@ -249,18 +259,70 @@ export default function AddEditionModal() {
       aria-label={isEditing ? "Edit Edition" : "Add New Edition"}
     >
       <div className="modal-dialog lg" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>{isEditing ? "Edit Edition" : "Add New Edition"}</h3>
-          <button className="modal-close" onClick={closeEditionModal} type="button">
-            <X size={18} />
-          </button>
+        {/* Blurred Atmospheric Stage */}
+        <div className="gd-stage compact">
+          {stageImage && <img src={stageImage} alt="" className="gd-stage-bg" />}
+          <div className="gd-stage-scrim" />
+          <div className="gd-stage-actions">
+            <span className="gd-float-btn pointer-events-none">
+              {isEditing ? "Edit Edition" : "New Edition"}
+            </span>
+          </div>
+        </div>
+
+        {/* Interactive Square Poster / Emblem Dropzone */}
+        <div
+          className={`gd-cover-overlap studio-sm cursor-pointer transition-all ${
+            !stageImage ? "is-empty" : ""
+          } ${dragOver ? "ring-2 ring-[var(--accent)] scale-[1.02]" : ""}`}
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          title="Click or drop custom edition poster (optional)"
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+          {stageImage ? (
+            <>
+              <img src={stageImage} alt="Edition poster preview" />
+              {preview && (
+                <button
+                  type="button"
+                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-[6px] bg-black/75 text-white grid place-items-center hover:bg-red-600 transition-colors"
+                  title="Remove custom poster"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setImageFile(null);
+                    setPreview(null);
+                  }}
+                >
+                  <Trash2 size={12} />
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="text-center px-2">
+              <Upload size={22} className="mx-auto mb-1 opacity-80" />
+              <span className="text-[11px] font-semibold block leading-tight">Poster</span>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            <div className="form-group">
-              <label>Sport *</label>
-              <div className="ref-select-row">
+          <div className="modal-body pt-1">
+            {/* Row 1: Sport & Competition */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="form-group">
+                <label>Sport *</label>
                 <Picklist
                   variant="modal"
                   value={sport}
@@ -271,22 +333,13 @@ export default function AddEditionModal() {
                     setRunnerUpId("");
                     setParticipants([]);
                   }}
-                  placeholder={sports.length === 0 ? "No sports yet" : "Select Sport"}
+                  placeholder="Select Sport"
                   options={sports.map((s) => ({ value: s._id, label: s.name, logo: s.imageUrl }))}
                 />
-                <button
-                  type="button"
-                  className="btn-ref-create"
-                  onClick={() => openCreateSportModal((s) => setSport(s._id))}
-                >
-                  <Plus size={15} /> Create Sport
-                </button>
               </div>
-            </div>
 
-            <div className="form-group">
-              <label>Competition *</label>
-              <div className="ref-select-row">
+              <div className="form-group">
+                <label>Competition *</label>
                 <Picklist
                   variant="modal"
                   value={tournament}
@@ -296,7 +349,6 @@ export default function AddEditionModal() {
                     setWinnerId("");
                     setRunnerUpId("");
                     setParticipants([]);
-                    setSelectedParticipantId("");
                   }}
                   placeholder={!sport ? "Select Sport First" : "Select Competition"}
                   options={filteredTournaments.map((t) => ({
@@ -305,74 +357,63 @@ export default function AddEditionModal() {
                     sub: t.type === "League" ? "Club" : "International",
                     logo: t.imageUrl,
                   }))}
+                  searchable
                 />
-                <button
-                  type="button"
-                  className="btn-ref-create"
-                  onClick={() =>
-                    openCreateTournamentModal({
-                      sportId: sport,
-                      callback: (newTour) => {
-                        setTournament(newTour._id);
-                        if (!sport) setSport(newTour.sport?._id || newTour.sport);
-                      },
-                    })
-                  }
-                >
-                  <Plus size={15} /> Create Competition
-                </button>
               </div>
             </div>
 
-            <div className="form-group">
-              <label htmlFor="edition-season">Season / Year *</label>
-              <input
-                id="edition-season"
-                className="form-control"
-                type="text"
-                placeholder="e.g. 2026 or 2025–26"
-                value={season}
-                onChange={(e) => setSeason(e.target.value)}
-                required
-              />
+            {/* Row 2: Season / Year & Shared Trophy */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="form-group">
+                <label htmlFor="edition-season">Season / Year *</label>
+                <input
+                  id="edition-season"
+                  className="form-control"
+                  type="text"
+                  placeholder="e.g. 2026 or 2025–26"
+                  value={season}
+                  onChange={(e) => setSeason(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Trophy Sharing</label>
+                <label className="checkbox-label h-10 px-3 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)]">
+                  <input
+                    type="checkbox"
+                    checked={shared}
+                    onChange={(e) => setShared(e.target.checked)}
+                  />
+                  <span>Shared Trophy (Joint Champions)</span>
+                </label>
+              </div>
             </div>
 
-            <div className="form-group">
-              <label className="!text-[#fbbf24]">Champions / Winner *</label>
-              <div className="ref-select-row">
+            {/* Row 3: Champions & Runner-up */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="form-group">
+                <label className="!text-[#fbbf24]">Champions / Winner *</label>
                 <Picklist
                   variant="modal gold"
                   value={winnerId}
                   disabled={!tournament}
                   onChange={handleWinnerChange}
-                  placeholder={!tournament ? "Select Competition First" : "Select Winner Team"}
+                  placeholder={!tournament ? "Select Competition First" : "Select Winner"}
                   options={allAvailableTeams.map((tm) => ({
                     value: tm._id,
                     label: tm.name,
                     sub: !tm.isCurrent ? "Past Era" : "",
                     logo: tm.imageUrl,
                   }))}
+                  searchable
                 />
-                <button
-                  type="button"
-                  className="btn-ref-create"
-                  onClick={() =>
-                    openCreateTeamModal({
-                      role: "winner",
-                      sportId: sport,
-                      tournamentId: tournament,
-                      callback: (newTeam) => handleWinnerChange(newTeam._id),
-                    })
-                  }
-                >
-                  <Plus size={15} /> Create Team
-                </button>
               </div>
-            </div>
 
-            <div className="form-group">
-              <label className="!text-[#cbd5e1]">Runner-up (Optional)</label>
-              <div className="ref-select-row">
+              <div className="form-group">
+                <label className="!text-[#cbd5e1]">
+                  {shared ? "Joint Champion" : "Runner-up (Optional)"}
+                </label>
                 <Picklist
                   variant="modal silver"
                   value={runnerUpId}
@@ -388,70 +429,34 @@ export default function AddEditionModal() {
                       logo: tm.imageUrl,
                     })),
                   ]}
+                  searchable
                 />
-                <button
-                  type="button"
-                  className="btn-ref-create"
-                  onClick={() =>
-                    openCreateTeamModal({
-                      role: "runnerUp",
-                      sportId: sport,
-                      tournamentId: tournament,
-                      callback: (newTeam) => handleRunnerUpChange(newTeam._id),
-                    })
-                  }
-                >
-                  <Plus size={15} /> Create Team
-                </button>
               </div>
             </div>
 
+            {/* Row 4: Other Participants */}
             <div className="form-group">
               <label className="tabular-nums">Other Participants ({participants.length})</label>
-              <div className="ref-select-row">
-                <Picklist
-                  variant="modal"
-                  value={selectedParticipantId}
-                  disabled={!tournament}
-                  onChange={setSelectedParticipantId}
-                  placeholder={
-                    !tournament
-                      ? "Select Competition First"
-                      : availableParticipantTeams.length === 0
-                      ? "No more teams"
-                      : "Select Participant"
-                  }
-                  options={availableParticipantTeams.map((tm) => ({
-                    value: tm._id,
-                    label: tm.name,
-                    sub: !tm.isCurrent ? "Past Era" : "",
-                    logo: tm.imageUrl,
-                  }))}
-                />
-                <button
-                  type="button"
-                  className="btn-studio btn-primary !h-10"
-                  onClick={handleAddParticipant}
-                  disabled={!selectedParticipantId || !tournament}
-                >
-                  <Plus size={15} /> Add
-                </button>
-                <button
-                  type="button"
-                  className="btn-ref-create"
-                  onClick={() =>
-                    openCreateTeamModal({
-                      role: "participant",
-                      sportId: sport,
-                      tournamentId: tournament,
-                      callback: (newTeam) =>
-                        setParticipants((prev) => [...prev, { teamId: newTeam._id }]),
-                    })
-                  }
-                >
-                  <Plus size={15} /> Create Team
-                </button>
-              </div>
+              <Picklist
+                variant="modal"
+                value=""
+                disabled={!tournament || availableParticipantTeams.length === 0}
+                onChange={handleAddParticipant}
+                placeholder={
+                  !tournament
+                    ? "Select Competition First"
+                    : availableParticipantTeams.length === 0
+                    ? "All available teams added"
+                    : "Select & add participating team…"
+                }
+                options={availableParticipantTeams.map((tm) => ({
+                  value: tm._id,
+                  label: tm.name,
+                  sub: !tm.isCurrent ? "Past Era" : "",
+                  logo: tm.imageUrl,
+                }))}
+                searchable
+              />
 
               {participants.length > 0 && (
                 <div className="participants-list">
@@ -474,55 +479,6 @@ export default function AddEditionModal() {
                   })}
                 </div>
               )}
-            </div>
-
-            <div className="form-group">
-              <label>Edition Poster / Logo (Optional)</label>
-              <label className="image-dropzone">
-                <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-                {preview ? (
-                  <div className="dropzone-preview">
-                    <img src={preview} alt="Edition preview" />
-                    <div className="preview-info">
-                      <b>{imageFile?.name || "Poster selected"}</b>
-                      <small>Click to change file</small>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-remove-img"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setImageFile(null);
-                        setPreview(null);
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <Upload size={22} className="text-[#c4b5fd]" />
-                    <div>
-                      <b className="text-xs text-[var(--text)] block">Click to upload poster</b>
-                      <small className="text-[11px] text-[var(--text-muted)]">
-                        PNG, SVG, JPG or WebP (falls back to competition logo)
-                      </small>
-                    </div>
-                  </>
-                )}
-              </label>
-            </div>
-
-            <div className="form-group">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={shared}
-                  onChange={(e) => setShared(e.target.checked)}
-                />
-                <span>Shared Trophy</span>
-              </label>
             </div>
           </div>
 
