@@ -10,10 +10,10 @@ import {
   Trophy,
   Users,
   Compass,
-  CalendarRange,
+  Crown,
 } from "lucide-react";
 
-export default function Topbar({ onOpenRecap, editionsCount = 0 }) {
+export default function Topbar({ onOpenTitles }) {
   const { isAdmin, toggleAdmin, loading } = useSports();
 
   const location = useLocation();
@@ -78,20 +78,17 @@ export default function Topbar({ onOpenRecap, editionsCount = 0 }) {
             </span>
           )}
 
-          {/* Season Recap Drawer Trigger (ghost pill + live counter badge) */}
-          {onOpenRecap && (
+          {/* Most Titles Side Panel Trigger (2/3 width drawer) */}
+          {onOpenTitles && (
             <button
               type="button"
-              onClick={onOpenRecap}
+              onClick={onOpenTitles}
               className="btn-studio btn-ghost studio-nav-icon-btn"
-              title="Open Honours & Season Recap"
-              aria-label="Open Honours Recap"
+              title="Open Most Titles Leaderboard"
+              aria-label="Open Most Titles Leaderboard"
             >
-              <CalendarRange size={15} />
-              <span className="nav-btn-label">Recap</span>
-              {editionsCount > 0 && (
-                <span className="nav-rules-badge tabular-nums">{editionsCount}</span>
-              )}
+              <Crown size={15} className="text-[#fbbf24]" />
+              <span className="nav-btn-label">Most Titles</span>
             </button>
           )}
 

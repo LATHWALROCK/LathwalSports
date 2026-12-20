@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { SportsProvider, useSports } from "./context/SportsContext";
+import { SportsProvider } from "./context/SportsContext";
 import Topbar from "./components/Topbar";
 import ScrollToTop from "./components/ScrollToTop";
-import RecapDrawer from "./components/RecapDrawer";
+import TitlesDrawer from "./components/TitlesDrawer";
 import Dashboard from "./pages/Dashboard";
 import CompetitionDetail from "./pages/CompetitionDetail";
 import TeamDetail from "./pages/TeamDetail";
@@ -20,13 +20,12 @@ import DeleteTournamentModal from "./components/modals/DeleteTournamentModal";
 import "./App.css";
 
 function AppContent() {
-  const { leagues } = useSports();
-  const [recapOpen, setRecapOpen] = useState(false);
+  const [titlesOpen, setTitlesOpen] = useState(false);
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#0f0f13] text-[#e2e2e8] selection:bg-[#7c3aed]/35 selection:text-white">
       <ScrollToTop />
-      <Topbar onOpenRecap={() => setRecapOpen(true)} editionsCount={leagues.length} />
+      <Topbar onOpenTitles={() => setTitlesOpen(true)} />
 
       <main className="main-content flex-1">
         <Routes>
@@ -49,8 +48,8 @@ function AppContent() {
         </div>
       </footer>
 
-      {/* Slide-Over Studio Drawer */}
-      <RecapDrawer isOpen={recapOpen} onClose={() => setRecapOpen(false)} />
+      {/* Slide-Over Studio Drawer (2/3 screen width) */}
+      <TitlesDrawer isOpen={titlesOpen} onClose={() => setTitlesOpen(false)} />
 
       {/* Centered Studio Modals */}
       <AddEditionModal />
