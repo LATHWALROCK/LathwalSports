@@ -101,19 +101,16 @@ export default function AddEditionModal() {
     ? tournaments.filter((t) => (t.sport?._id || t.sport) === sport)
     : [];
   const selectedTour = tournaments.find((t) => t._id === tournament);
-  const isClubTournament = selectedTour?.type === "League";
 
   const filteredTeams = tournament
     ? teams.filter((tm) => {
-        if (sport && (tm.sport?._id || tm.sport) !== sport) return false;
-        if (isClubTournament) {
-          return (
-            (tm.tournament?._id || tm.tournament) === tournament ||
-            (Array.isArray(tm.tournaments) &&
-              tm.tournaments.some((t) => (t?._id || t) === tournament))
-          );
-        }
-        return tm.type === "National";
+        if (sport && String(tm.sport?._id || tm.sport || "") !== String(sport)) return false;
+        const matchesLegacyTournament =
+          String(tm.tournament?._id || tm.tournament || "") === String(tournament);
+        const matchesTournaments =
+          Array.isArray(tm.tournaments) &&
+          tm.tournaments.some((t) => String(t?._id || t || "") === String(tournament));
+        return matchesLegacyTournament || matchesTournaments;
       })
     : [];
 
@@ -126,6 +123,9 @@ export default function AddEditionModal() {
       }
     });
   }
+  allAvailableTeams.sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
+  );
 
   const participantIds = new Set(participants.map((p) => p.teamId));
   const availableParticipantTeams = allAvailableTeams.filter(
