@@ -152,12 +152,17 @@ export default function AddEditionModal() {
     if (!teamId) return;
     setParticipants((prev) => {
       if (prev.some((p) => p.teamId === teamId)) return prev;
-      return [...prev, { teamId }];
+      const next = [...prev, { teamId }];
+      return next.sort((a, b) => {
+        const nameA = teams.find((t) => t._id === a.teamId)?.name || "";
+        const nameB = teams.find((t) => t._id === b.teamId)?.name || "";
+        return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+      });
     });
   };
 
-  const handleRemoveParticipant = (indexToRemove) => {
-    setParticipants((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  const handleRemoveParticipant = (teamIdToRemove) => {
+    setParticipants((prev) => prev.filter((p) => p.teamId !== teamIdToRemove));
   };
 
   const processFile = async (file) => {
@@ -460,23 +465,29 @@ export default function AddEditionModal() {
 
               {participants.length > 0 && (
                 <div className="participants-list">
-                  {participants.map((p, idx) => {
-                    const tmDoc = teams.find((t) => t._id === p.teamId);
-                    return (
-                      <div key={p.teamId || idx} className="participant-item">
-                        <Logo url={tmDoc?.imageUrl} label={tmDoc?.name} size="xs" />
-                        <span>{tmDoc?.name || "Team"}</span>
-                        <button
-                          type="button"
-                          className="btn-remove-participant"
-                          onClick={() => handleRemoveParticipant(idx)}
-                          title="Remove participant"
-                        >
-                          <X size={12} />
-                        </button>
-                      </div>
-                    );
-                  })}
+                  {[...participants]
+                    .sort((a, b) => {
+                      const nameA = teams.find((t) => t._id === a.teamId)?.name || "";
+                      const nameB = teams.find((t) => t._id === b.teamId)?.name || "";
+                      return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+                    })
+                    .map((p, idx) => {
+                      const tmDoc = teams.find((t) => t._id === p.teamId);
+                      return (
+                        <div key={p.teamId || idx} className="participant-item">
+                          <Logo url={tmDoc?.imageUrl} label={tmDoc?.name} size="xs" />
+                          <span>{tmDoc?.name || "Team"}</span>
+                          <button
+                            type="button"
+                            className="btn-remove-participant"
+                            onClick={() => handleRemoveParticipant(p.teamId)}
+                            title="Remove participant"
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      );
+                    })}
                 </div>
               )}
             </div>

@@ -575,13 +575,19 @@ export default function CompetitionDetail() {
             {compEditions.map((edition) => {
               const winTeam = edition.teams?.find((t) => t.position === 1)?.team;
               const ruTeam = edition.teams?.find((t) => t.position === 2)?.team;
-              const otherParticipants = (edition.teams || []).filter(
-                (t) =>
-                  t.position !== 1 &&
-                  t.position !== 2 &&
-                  (t.team?._id || t.team) !== (winTeam?._id || winTeam) &&
-                  (t.team?._id || t.team) !== (ruTeam?._id || ruTeam)
-              );
+              const otherParticipants = (edition.teams || [])
+                .filter(
+                  (t) =>
+                    t.position !== 1 &&
+                    t.position !== 2 &&
+                    (t.team?._id || t.team) !== (winTeam?._id || winTeam) &&
+                    (t.team?._id || t.team) !== (ruTeam?._id || ruTeam)
+                )
+                .sort((a, b) =>
+                  String(a.team?.name || "").localeCompare(String(b.team?.name || ""), undefined, {
+                    sensitivity: "base",
+                  })
+                );
               const totalTeams = (edition.teams || []).length;
 
               return (
