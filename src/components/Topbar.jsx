@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Trophy,
   Users,
+  Compass,
   CalendarRange,
 } from "lucide-react";
 
@@ -28,6 +29,12 @@ export default function Topbar({ onOpenRecap, editionsCount = 0 }) {
       label: "Dashboard",
       icon: LayoutDashboard,
       active: location.pathname === "/" || location.pathname.startsWith("/competition/"),
+    },
+    {
+      to: "/explore",
+      label: "Explore",
+      icon: Compass,
+      active: location.pathname === "/explore",
     },
     {
       to: "/teams",
@@ -116,7 +123,7 @@ export default function Topbar({ onOpenRecap, editionsCount = 0 }) {
       {/* Mobile Navigation Sheet */}
       {mobileMenuOpen && (
         <div className="md:hidden border-b border-[var(--border)] bg-[#14151e]/95 backdrop-blur-xl px-4 py-3 space-y-2">
-          <nav className="grid grid-cols-2 gap-2" aria-label="Mobile navigation">
+          <nav className="flex flex-wrap gap-2" aria-label="Mobile navigation">
             {navLinks.map((link) => {
               const Icon = link.icon;
               return (
@@ -124,7 +131,7 @@ export default function Topbar({ onOpenRecap, editionsCount = 0 }) {
                   key={link.to}
                   to={link.to}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm font-semibold border transition-colors ${
+                  className={`flex-1 min-w-[100px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-[10px] text-sm font-semibold border transition-colors ${
                     link.active
                       ? "bg-[var(--accent-dim)] border-[rgba(124,58,237,0.45)] text-white"
                       : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:text-white"

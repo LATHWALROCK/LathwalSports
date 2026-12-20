@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import CompetitionDetail from "./pages/CompetitionDetail";
 import TeamDetail from "./pages/TeamDetail";
 import Teams from "./pages/Teams";
+import Explore from "./pages/Explore";
 
 import AddEditionModal from "./components/modals/AddEditionModal";
 import CreateSportModal from "./components/modals/CreateSportModal";
@@ -34,6 +35,8 @@ function AppContent() {
           <Route path="/c/:id" element={<CompetitionDetail />} />
           <Route path="/team/:id" element={<TeamDetail />} />
           <Route path="/teams" element={<Teams />} />
+          <Route path="/explore" element={<Explore />} />
+          <Route path="/leagues" element={<Navigate to="/explore" replace />} />
           <Route path="/all-teams" element={<Navigate to="/teams" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
