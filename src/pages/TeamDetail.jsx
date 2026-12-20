@@ -211,10 +211,10 @@ export default function TeamDetail() {
           </button>
         )}
 
-        <div className="relative z-10 p-5 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
+        <div className="relative z-10 p-4 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-7">
           <Logo url={currentVersion.imageUrl} label={currentVersion.name} size="xl" />
 
-          <div className="flex-1 min-w-0 text-center sm:text-left">
+          <div className={`flex-1 min-w-0 w-full text-center sm:text-left ${isAdmin ? "sm:pr-12" : ""}`}>
             <div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <span className="studio-pill green">{currentVersion.sport?.name || "Sport"}</span>
@@ -225,7 +225,7 @@ export default function TeamDetail() {
                 {currentGroupId && <span className="studio-pill gold">{currentGroupName}</span>}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
+              <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
                 {currentVersion.name}
               </h1>
             </div>

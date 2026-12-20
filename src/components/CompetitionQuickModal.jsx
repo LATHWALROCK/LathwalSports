@@ -66,7 +66,10 @@ export default function CompetitionQuickModal({ tournament, onClose }) {
       return { primary, key };
     };
 
-    const latest = compEditions[0] || null;
+    const latest =
+      compEditions.find((ed) => ed.teams?.some((t) => t.position === 1)) ||
+      compEditions[0] ||
+      null;
     const latestWinnerRaw = latest?.teams?.find((t) => t.position === 1)?.team;
     const latestWinner = resolveCanonical(latestWinnerRaw)?.primary || latestWinnerRaw || null;
 

@@ -199,7 +199,7 @@ export default function Teams() {
           <div className="stat-split-header">
             <span className="stat-kicker">Teams by sport</span>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <div className="inline-flex items-center bg-[var(--surface2)] border border-[var(--border)] rounded-[8px] p-0.5 gap-0.5">
                 <button
                   type="button"

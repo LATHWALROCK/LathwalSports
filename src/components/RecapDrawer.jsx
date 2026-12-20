@@ -273,13 +273,13 @@ export default function RecapDrawer({ isOpen, onClose }) {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <Logo
-                          url={winTeam?.imageUrl || tour?.imageUrl}
-                          label={winTeam?.name || ed.name}
+                          url={winTeam?.imageUrl || ed.leagueImageUrl || tour?.imageUrl}
+                          label={winTeam?.name || tour?.name || ed.name}
                           size="sm"
                         />
                         <div className="min-w-0">
                           <span className="block text-sm font-semibold text-[var(--text)] truncate">
-                            {winTeam?.name || "Champion"}
+                            {winTeam?.name || "Upcoming / TBD"}
                           </span>
                           <span className="block text-xs text-[var(--text-muted)] truncate">
                             {tour?.name || ed.name} · {ed.season || ed.year}

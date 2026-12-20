@@ -187,7 +187,6 @@ export default function AddEditionModal() {
     if (!sport) return toast.error("Please select a sport");
     if (!tournament) return toast.error("Please select a competition");
     if (!season.trim()) return toast.error("Please enter edition season/year");
-    if (!winnerId) return toast.error("Please select the Winner team");
 
     const selectedTourObj = tournaments.find((t) => t._id === tournament);
     const tourName = selectedTourObj?.name || "Competition";
@@ -213,9 +212,11 @@ export default function AddEditionModal() {
       else if (selectedTourObj?.imageUrl) formData.append("leagueImageUrl", selectedTourObj.imageUrl);
 
       let teamIndex = 0;
-      formData.append(`teams[${teamIndex}][team]`, winnerId);
-      formData.append(`teams[${teamIndex}][position]`, "1");
-      teamIndex++;
+      if (winnerId) {
+        formData.append(`teams[${teamIndex}][team]`, winnerId);
+        formData.append(`teams[${teamIndex}][position]`, "1");
+        teamIndex++;
+      }
 
       if (runnerUpId) {
         formData.append(`teams[${teamIndex}][team]`, runnerUpId);
@@ -398,19 +399,22 @@ export default function AddEditionModal() {
             {/* Row 3: Champions & Runner-up */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="form-group">
-                <label className="!text-[#fbbf24]">Champions / Winner *</label>
+                <label className="!text-[#fbbf24]">Champions / Winner (Optional)</label>
                 <Picklist
                   variant="modal gold"
                   value={winnerId}
                   disabled={!tournament}
                   onChange={handleWinnerChange}
-                  placeholder={!tournament ? "Select Competition First" : "Select Winner"}
-                  options={allAvailableTeams.map((tm) => ({
-                    value: tm._id,
-                    label: tm.name,
-                    sub: !tm.isCurrent ? "Past Era" : "",
-                    logo: tm.imageUrl,
-                  }))}
+                  placeholder={!tournament ? "Select Competition First" : "None / Upcoming Edition"}
+                  options={[
+                    { value: "", label: "None / Upcoming", sub: "Optional" },
+                    ...allAvailableTeams.map((tm) => ({
+                      value: tm._id,
+                      label: tm.name,
+                      sub: !tm.isCurrent ? "Past Era" : "",
+                      logo: tm.imageUrl,
+                    })),
+                  ]}
                   searchable
                 />
               </div>

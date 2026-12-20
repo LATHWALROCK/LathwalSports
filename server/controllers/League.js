@@ -239,6 +239,8 @@ exports.updateLeague = async (req, res) => {
         { folder: "leagues" }
       );
       updateData.leagueImageUrl = leagueUpload.secure_url;
+    } else if (req.body.leagueImageUrl) {
+      updateData.leagueImageUrl = req.body.leagueImageUrl;
     }
 
     const updatedLeague = await League.findByIdAndUpdate(

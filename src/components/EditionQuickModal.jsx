@@ -163,7 +163,9 @@ export default function EditionQuickModal({ edition, onClose }) {
                   </span>
                 </Link>
               ) : (
-                <span className="text-xs text-[var(--text-muted)]">Not awarded</span>
+                <span className="text-xs text-[var(--text-muted)]">
+                  {!ruTeam ? "Upcoming / TBD" : "Not awarded"}
+                </span>
               )}
             </div>
 

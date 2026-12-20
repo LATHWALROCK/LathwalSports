@@ -132,9 +132,9 @@ export default function Explore() {
 
         <div className="section-rule" />
 
-        <div className="p-4 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)]">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="form-group">
+        <div className="p-3 sm:p-4 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)]">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+            <div className="form-group col-span-2 lg:col-span-1">
               <label htmlFor="explore-team">Team</label>
               <div className="relative">
                 <Search
@@ -280,7 +280,7 @@ export default function Explore() {
                 </div>
 
                 {winTeam && (
-                  <div className="absolute bottom-2 left-2 z-10 pointer-events-none flex">
+                  <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 pointer-events-none flex">
                     <Logo
                       url={winTeam.imageUrl}
                       label={winTeam.name}
@@ -291,7 +291,7 @@ export default function Explore() {
                 )}
 
                 {seasonLabel && (
-                  <span className="absolute bottom-2 right-2.5 z-10 pointer-events-none text-[15px] font-extrabold tracking-tight text-white/[0.85] leading-none tabular-nums [text-shadow:0_2px_10px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.95)]">
+                  <span className="absolute bottom-1.5 right-2 sm:bottom-2 sm:right-2.5 z-10 pointer-events-none text-[13px] sm:text-[15px] font-extrabold tracking-tight text-white/[0.85] leading-none tabular-nums [text-shadow:0_2px_10px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.95)]">
                     {seasonLabel}
                   </span>
                 )}

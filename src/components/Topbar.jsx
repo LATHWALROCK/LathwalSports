@@ -111,7 +111,7 @@ export default function Topbar({ onOpenRecap, editionsCount = 0 }) {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="btn-studio btn-ghost studio-nav-icon-btn md:hidden"
+            className="btn-studio btn-ghost studio-nav-icon-btn md:!hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenuOpen}
           >

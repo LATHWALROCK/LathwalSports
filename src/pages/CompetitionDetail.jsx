@@ -189,7 +189,9 @@ export default function CompetitionDetail() {
     );
   }
 
-  const reigningEdition = compEditions[0];
+  const latestEdition = compEditions[0];
+  const reigningEdition =
+    compEditions.find((ed) => ed.teams?.some((t) => t.position === 1)) || latestEdition;
   const reigningWinnerPos = reigningEdition?.teams?.find((t) => t.position === 1);
   const reigningWinner = resolveTeam(reigningWinnerPos?.team);
 
@@ -246,10 +248,10 @@ export default function CompetitionDetail() {
           </div>
         )}
 
-        <div className="relative z-10 p-5 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
+        <div className="relative z-10 p-4 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-7">
           <Logo url={tournament.imageUrl} label={tournament.name} size="xl" />
 
-          <div className="flex-1 min-w-0 text-center sm:text-left">
+          <div className={`flex-1 min-w-0 w-full text-center sm:text-left ${isAdmin ? "sm:pr-20" : ""}`}>
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <span className="studio-pill green">{tournament.sport?.name || "Sport"}</span>
               <span className="studio-pill">
@@ -257,28 +259,28 @@ export default function CompetitionDetail() {
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
+            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white mt-2.5 leading-tight">
               {tournament.name}
             </h1>
 
             {/* Compact KPI Strip */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-5 max-w-lg mx-auto sm:mx-0">
-              <div className="p-3 rounded-[var(--radius)] bg-[var(--bg)]/60 border border-[var(--border)]">
-                <span className="stat-kicker block">Editions</span>
-                <b className="text-xl sm:text-2xl font-bold text-[var(--text)] tabular-nums mt-0.5 block">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-4 sm:mt-5 max-w-lg mx-auto sm:mx-0">
+              <div className="p-2.5 sm:p-3 rounded-[var(--radius)] bg-[var(--bg)]/60 border border-[var(--border)]">
+                <span className="stat-kicker !text-[10px] sm:!text-[0.68rem] block">Editions</span>
+                <b className="text-lg sm:text-2xl font-bold text-[var(--text)] tabular-nums mt-0.5 block">
                   {compEditions.length}
                 </b>
               </div>
-              <div className="p-3 rounded-[var(--radius)] bg-[var(--bg)]/60 border border-[var(--border)]">
-                <span className="stat-kicker block">Champions</span>
-                <b className="text-xl sm:text-2xl font-bold text-[#4ade80] tabular-nums mt-0.5 block">
+              <div className="p-2.5 sm:p-3 rounded-[var(--radius)] bg-[var(--bg)]/60 border border-[var(--border)]">
+                <span className="stat-kicker !text-[10px] sm:!text-[0.68rem] block">Champions</span>
+                <b className="text-lg sm:text-2xl font-bold text-[#4ade80] tabular-nums mt-0.5 block">
                   {winnerCount}
                 </b>
               </div>
-              <div className="p-3 rounded-[var(--radius)] bg-[var(--bg)]/60 border border-[var(--border)]">
-                <span className="stat-kicker block">Latest</span>
-                <b className="text-xl sm:text-2xl font-bold text-[#fbbf24] tabular-nums mt-0.5 block truncate">
-                  {reigningEdition?.season || reigningEdition?.year || "—"}
+              <div className="p-2.5 sm:p-3 rounded-[var(--radius)] bg-[var(--bg)]/60 border border-[var(--border)]">
+                <span className="stat-kicker !text-[10px] sm:!text-[0.68rem] block">Latest</span>
+                <b className="text-lg sm:text-2xl font-bold text-[#fbbf24] tabular-nums mt-0.5 block truncate">
+                  {latestEdition?.season || latestEdition?.year || "—"}
                 </b>
               </div>
             </div>
@@ -431,99 +433,167 @@ export default function CompetitionDetail() {
                   No tournament honours recorded yet.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="comp-summary-table">
-                    <thead>
-                      <tr>
-                        <th className="w-12 text-center">#</th>
-                        <th className="min-w-[210px]">Club / National Team</th>
-                        <th className="text-center w-24">Titles</th>
-                        <th className="text-center w-20">RU</th>
-                        <th className="text-center w-20">Finals</th>
-                        <th className="min-w-[240px]">Winning Seasons</th>
-                        <th className="min-w-[200px] hidden sm:table-cell">Runner-up Seasons</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {summaryLeaderboard.map((item, idx) => {
-                        const totalFinals = item.wins.length + item.runnerUps.length;
-                        const isTop1 = idx === 0 && item.wins.length > 0;
-                        const isTop2 = idx === 1 && item.wins.length > 0;
-                        const isTop3 = idx === 2 && item.wins.length > 0;
-                        const location = formatLocation(item.team.city, item.team.country);
+                <>
+                  {/* Mobile Card Leaderboard (zero horizontal scroll) */}
+                  <div className="sm:hidden divide-y divide-[var(--border)]">
+                    {summaryLeaderboard.map((item, idx) => {
+                      const totalFinals = item.wins.length + item.runnerUps.length;
+                      const isTop1 = idx === 0 && item.wins.length > 0;
+                      const isTop2 = idx === 1 && item.wins.length > 0;
+                      const isTop3 = idx === 2 && item.wins.length > 0;
+                      const location = formatLocation(item.team.city, item.team.country);
 
-                        return (
-                          <tr key={item.team._id || idx} className={isTop1 ? "row-leader" : ""}>
-                            <td className="text-center tabular-nums font-bold">
-                              {isTop1 ? "🥇" : isTop2 ? "🥈" : isTop3 ? "🥉" : `#${idx + 1}`}
-                            </td>
-                            <td>
-                              <Link
-                                to={`/team/${item.team._id}`}
-                                className="flex items-center gap-3 group"
-                              >
-                                <Logo url={item.team.imageUrl} label={item.team.name} size="sm" />
-                                <div className="min-w-0">
-                                  <span className="block font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                                    {item.team.name}
+                      return (
+                        <div
+                          key={item.team._id || idx}
+                          className={`p-3.5 space-y-2.5 ${isTop1 ? "bg-[rgba(251,191,36,0.04)]" : ""}`}
+                        >
+                          <div className="flex items-center justify-between gap-2.5">
+                            <Link
+                              to={`/team/${item.team._id}`}
+                              className="flex items-center gap-2.5 min-w-0 flex-1 group"
+                            >
+                              <span className="w-6 text-center text-xs font-bold tabular-nums shrink-0">
+                                {isTop1 ? "🥇" : isTop2 ? "🥈" : isTop3 ? "🥉" : `#${idx + 1}`}
+                              </span>
+                              <Logo url={item.team.imageUrl} label={item.team.name} size="sm" />
+                              <div className="min-w-0">
+                                <span className="block text-sm font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                                  {item.team.name}
+                                </span>
+                                {location && (
+                                  <span className="block text-[11px] text-[var(--text-muted)] truncate">
+                                    {location}
                                   </span>
-                                  {location && (
-                                    <span className="block text-xs text-[var(--text-muted)] truncate">
-                                      {location}
+                                )}
+                              </div>
+                            </Link>
+
+                            <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                              {item.wins.length > 0 && (
+                                <span className="studio-pill gold">{item.wins.length}W</span>
+                              )}
+                              {item.runnerUps.length > 0 && (
+                                <span className="studio-pill">{item.runnerUps.length}RU</span>
+                              )}
+                              <span className="studio-pill">{totalFinals}F</span>
+                            </div>
+                          </div>
+
+                          {(item.wins.length > 0 || item.runnerUps.length > 0) && (
+                            <div className="season-pills-list pl-8">
+                              {item.wins.map((w, wIdx) => (
+                                <span key={`w-${wIdx}`} className="season-pill win">
+                                  {w.year}
+                                </span>
+                              ))}
+                              {item.runnerUps.map((ru, ruIdx) => (
+                                <span key={`ru-${ruIdx}`} className="season-pill ru">
+                                  {ru.year}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tablet & Desktop Table */}
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="comp-summary-table">
+                      <thead>
+                        <tr>
+                          <th className="w-12 text-center">#</th>
+                          <th className="min-w-[210px]">Club / National Team</th>
+                          <th className="text-center w-24">Titles</th>
+                          <th className="text-center w-20">RU</th>
+                          <th className="text-center w-20">Finals</th>
+                          <th className="min-w-[240px]">Winning Seasons</th>
+                          <th className="min-w-[200px]">Runner-up Seasons</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {summaryLeaderboard.map((item, idx) => {
+                          const totalFinals = item.wins.length + item.runnerUps.length;
+                          const isTop1 = idx === 0 && item.wins.length > 0;
+                          const isTop2 = idx === 1 && item.wins.length > 0;
+                          const isTop3 = idx === 2 && item.wins.length > 0;
+                          const location = formatLocation(item.team.city, item.team.country);
+
+                          return (
+                            <tr key={item.team._id || idx} className={isTop1 ? "row-leader" : ""}>
+                              <td className="text-center tabular-nums font-bold">
+                                {isTop1 ? "🥇" : isTop2 ? "🥈" : isTop3 ? "🥉" : `#${idx + 1}`}
+                              </td>
+                              <td>
+                                <Link
+                                  to={`/team/${item.team._id}`}
+                                  className="flex items-center gap-3 group"
+                                >
+                                  <Logo url={item.team.imageUrl} label={item.team.name} size="sm" />
+                                  <div className="min-w-0">
+                                    <span className="block font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                                      {item.team.name}
                                     </span>
-                                  )}
-                                </div>
-                              </Link>
-                            </td>
-                            <td className="text-center tabular-nums">
-                              {item.wins.length > 0 ? (
-                                <span className="studio-pill gold">{item.wins.length}</span>
-                              ) : (
-                                <span className="text-[var(--text-muted)]">—</span>
-                              )}
-                            </td>
-                            <td className="text-center tabular-nums">
-                              {item.runnerUps.length > 0 ? (
-                                <span className="studio-pill">{item.runnerUps.length}</span>
-                              ) : (
-                                <span className="text-[var(--text-muted)]">—</span>
-                              )}
-                            </td>
-                            <td className="text-center tabular-nums font-semibold text-[var(--text)]">
-                              {totalFinals}
-                            </td>
-                            <td>
-                              {item.wins.length > 0 ? (
-                                <div className="season-pills-list">
-                                  {item.wins.map((w, wIdx) => (
-                                    <span key={wIdx} className="season-pill win">
-                                      {w.year}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-[var(--text-muted)]">—</span>
-                              )}
-                            </td>
-                            <td className="hidden sm:table-cell">
-                              {item.runnerUps.length > 0 ? (
-                                <div className="season-pills-list">
-                                  {item.runnerUps.map((ru, ruIdx) => (
-                                    <span key={ruIdx} className="season-pill ru">
-                                      {ru.year}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-[var(--text-muted)]">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                                    {location && (
+                                      <span className="block text-xs text-[var(--text-muted)] truncate">
+                                        {location}
+                                      </span>
+                                    )}
+                                  </div>
+                                </Link>
+                              </td>
+                              <td className="text-center tabular-nums">
+                                {item.wins.length > 0 ? (
+                                  <span className="studio-pill gold">{item.wins.length}</span>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">—</span>
+                                )}
+                              </td>
+                              <td className="text-center tabular-nums">
+                                {item.runnerUps.length > 0 ? (
+                                  <span className="studio-pill">{item.runnerUps.length}</span>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">—</span>
+                                )}
+                              </td>
+                              <td className="text-center tabular-nums font-semibold text-[var(--text)]">
+                                {totalFinals}
+                              </td>
+                              <td>
+                                {item.wins.length > 0 ? (
+                                  <div className="season-pills-list">
+                                    {item.wins.map((w, wIdx) => (
+                                      <span key={wIdx} className="season-pill win">
+                                        {w.year}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">—</span>
+                                )}
+                              </td>
+                              <td>
+                                {item.runnerUps.length > 0 ? (
+                                  <div className="season-pills-list">
+                                    {item.runnerUps.map((ru, ruIdx) => (
+                                      <span key={ruIdx} className="season-pill ru">
+                                        {ru.year}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -658,7 +728,9 @@ export default function CompetitionDetail() {
                           </span>
                         </Link>
                       ) : (
-                        <span className="text-xs text-[var(--text-muted)]">Not awarded</span>
+                        <span className="text-xs text-[var(--text-muted)]">
+                          {!ruTeam ? "Upcoming / TBD" : "Not awarded"}
+                        </span>
                       )}
                     </div>
 
