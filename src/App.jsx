@@ -4,6 +4,7 @@ import { SportsProvider } from "./context/SportsContext";
 import Topbar from "./components/Topbar";
 import ScrollToTop from "./components/ScrollToTop";
 import TitlesDrawer from "./components/TitlesDrawer";
+import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import CompetitionDetail from "./pages/CompetitionDetail";
 import TeamDetail from "./pages/TeamDetail";
@@ -29,7 +30,8 @@ function AppContent() {
 
       <main className="main-content flex-1">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/tournaments" element={<Dashboard />} />
           <Route path="/competition/:id" element={<CompetitionDetail />} />
           <Route path="/c/:id" element={<CompetitionDetail />} />
           <Route path="/team/:id" element={<TeamDetail />} />

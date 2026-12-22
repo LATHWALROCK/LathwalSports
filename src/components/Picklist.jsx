@@ -17,6 +17,9 @@ export default function Picklist({
   placeholder = "Select...",
   disabled = false,
   searchable = false,
+  disableSearch = false,
+  columns = 1,
+  hideInitials = false,
   className = "",
   variant = "default", // "default" | "compact" | "modal" | "gold" | "silver"
   ariaLabel,
@@ -45,6 +48,7 @@ export default function Picklist({
         logo: opt.logo || opt.imageUrl || null,
         icon: opt.icon || null,
         disabled: !!opt.disabled,
+        fullWidth: !!opt.fullWidth,
         isNone: val === "",
       };
     }
@@ -55,12 +59,14 @@ export default function Picklist({
       logo: null,
       icon: null,
       disabled: false,
+      fullWidth: false,
       isNone: opt === "",
     };
   });
 
   const selectedOption = normalizedOptions.find((opt) => String(opt.value) === String(value));
-  const isSearchable = searchable || normalizedOptions.length > 6;
+  const isGrid = columns > 1;
+  const isSearchable = !disableSearch && (searchable || normalizedOptions.length > 6);
   const showSearchBox = isSearchable && normalizedOptions.length > 5;
 
   const filteredOptions = searchQuery.trim()
@@ -80,7 +86,8 @@ export default function Picklist({
     const gap = 6;
     const searchChrome = showSearchBox ? 44 : 0;
 
-    const width = Math.min(Math.max(rect.width, 210), viewportW - margin * 2);
+    const minPopoverW = columns >= 3 ? Math.max(260, columns * 66) : 210;
+    const width = Math.min(Math.max(rect.width, minPopoverW), viewportW - margin * 2);
     const left = Math.max(margin, Math.min(rect.left, viewportW - width - margin));
 
     const spaceBelow = viewportH - rect.bottom - margin - gap;
@@ -88,7 +95,7 @@ export default function Picklist({
     const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
 
     const availableSpace = Math.max(120, openUp ? spaceAbove : spaceBelow);
-    const listMaxHeight = Math.min(240, Math.max(100, availableSpace - searchChrome - 10));
+    const listMaxHeight = Math.min(260, Math.max(100, availableSpace - searchChrome - 10));
 
     setMenuPosition({
       left,
@@ -98,7 +105,7 @@ export default function Picklist({
       bottom: openUp ? viewportH - rect.top + gap : undefined,
       "--picklist-list-max": `${listMaxHeight}px`,
     });
-  }, [showSearchBox]);
+  }, [showSearchBox, columns]);
 
   useLayoutEffect(() => {
     if (!isOpen) {
@@ -281,14 +288,21 @@ export default function Picklist({
           </div>
         )}
 
-        <div className="picklist-options-list" ref={listRef}>
+        <div
+          className={`picklist-options-list ${isGrid ? "is-grid" : ""}`}
+          style={isGrid ? { "--picklist-cols": columns } : undefined}
+          ref={listRef}
+        >
           {filteredOptions.length === 0 ? (
-            <div className="picklist-empty">No matching options</div>
+            <div className={`picklist-empty ${isGrid ? "col-span-full" : ""}`}>
+              No matching options
+            </div>
           ) : (
             filteredOptions.map((opt, idx) => {
               const isSelected = String(opt.value) === String(value);
               const isHighlighted = idx === highlightedIndex;
               const isNone = opt.isNone;
+              const isTileCell = isGrid && !opt.fullWidth;
 
               return (
                 <div
@@ -297,31 +311,37 @@ export default function Picklist({
                   aria-selected={isSelected}
                   className={`picklist-option ${isNone ? "picklist-option-none" : ""} ${
                     isSelected ? "selected" : ""
-                  } ${isHighlighted ? "highlighted" : ""} ${opt.disabled ? "disabled" : ""}`}
+                  } ${isHighlighted ? "highlighted" : ""} ${opt.disabled ? "disabled" : ""} ${
+                    opt.fullWidth ? "is-full-row" : ""
+                  } ${isTileCell ? "is-grid-tile" : ""}`}
                   onClick={() => handleSelect(opt.value, opt.disabled)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                 >
                   <div className="picklist-option-left">
-                    {isNone && !opt.logo ? (
-                      <div className="picklist-none-crest">
-                        <Minus size={12} strokeWidth={2.5} />
-                      </div>
-                    ) : opt.logo ? (
-                      <Logo url={opt.logo} label={opt.label} size="xs" />
-                    ) : (
-                      <div className="picklist-initials-badge">{getInitials(opt.label)}</div>
+                    {!hideInitials && !isTileCell && (
+                      isNone && !opt.logo ? (
+                        <div className="picklist-none-crest">
+                          <Minus size={12} strokeWidth={2.5} />
+                        </div>
+                      ) : opt.logo ? (
+                        <Logo url={opt.logo} label={opt.label} size="xs" />
+                      ) : (
+                        <div className="picklist-initials-badge">{getInitials(opt.label)}</div>
+                      )
                     )}
                     <span className="opt-label">{opt.label}</span>
                   </div>
 
-                  <div className="picklist-option-right">
-                    {opt.sub && <span className="opt-sub">{opt.sub}</span>}
-                    {isSelected && (
-                      <div className="picklist-check-badge">
-                        <Check size={13} strokeWidth={2.8} />
-                      </div>
-                    )}
-                  </div>
+                  {!isTileCell && (
+                    <div className="picklist-option-right">
+                      {opt.sub && <span className="opt-sub">{opt.sub}</span>}
+                      {isSelected && (
+                        <div className="picklist-check-badge">
+                          <Check size={13} strokeWidth={2.8} />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -350,16 +370,18 @@ export default function Picklist({
         <div className="picklist-trigger-content">
           {selectedOption ? (
             <>
-              {selectedOption.isNone && !selectedOption.logo ? (
-                <span className="picklist-none-crest trigger-mini">
-                  <Minus size={11} strokeWidth={2.5} />
-                </span>
-              ) : selectedOption.logo ? (
-                <Logo url={selectedOption.logo} label={selectedOption.label} size="xs" />
-              ) : (
-                <span className="picklist-initials-badge trigger-mini">
-                  {getInitials(selectedOption.label)}
-                </span>
+              {!hideInitials && (
+                selectedOption.isNone && !selectedOption.logo ? (
+                  <span className="picklist-none-crest trigger-mini">
+                    <Minus size={11} strokeWidth={2.5} />
+                  </span>
+                ) : selectedOption.logo ? (
+                  <Logo url={selectedOption.logo} label={selectedOption.label} size="xs" />
+                ) : (
+                  <span className="picklist-initials-badge trigger-mini">
+                    {getInitials(selectedOption.label)}
+                  </span>
+                )
               )}
               <span className="picklist-label">{selectedOption.label}</span>
               {selectedOption.sub && <span className="picklist-sub">{selectedOption.sub}</span>}

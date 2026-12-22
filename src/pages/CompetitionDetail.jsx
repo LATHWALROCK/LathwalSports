@@ -303,8 +303,8 @@ export default function CompetitionDetail() {
     return (
       <div className="p-10 text-center rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)]">
         <h2 className="text-lg font-bold text-[var(--text)]">Competition Not Found</h2>
-        <Link to="/" className="btn-studio btn-ghost mt-4 inline-flex">
-          <ArrowLeft size={15} /> Back to Dashboard
+        <Link to="/tournaments" className="btn-studio btn-ghost mt-4 inline-flex">
+          <ArrowLeft size={15} /> Back to Tournaments
         </Link>
       </div>
     );
@@ -321,10 +321,10 @@ export default function CompetitionDetail() {
   return (
     <div className="space-y-8">
       <Link
-        to="/"
+        to="/tournaments"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-white transition-colors"
       >
-        <ArrowLeft size={14} /> Dashboard
+        <ArrowLeft size={14} /> Tournaments
       </Link>
 
       {/* Atmospheric Competition Hero */}
@@ -359,7 +359,7 @@ export default function CompetitionDetail() {
             </button>
             <button
               type="button"
-              onClick={() => openDeleteTournamentModal(tournament, () => navigate("/"))}
+              onClick={() => openDeleteTournamentModal(tournament, () => navigate("/tournaments"))}
               className="btn-icon del"
               title="Delete competition and all editions"
               aria-label="Delete competition"

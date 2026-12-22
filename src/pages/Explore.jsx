@@ -5,16 +5,15 @@ import Picklist from "../components/Picklist";
 import Skeleton from "../components/Skeleton";
 import EditionQuickModal from "../components/EditionQuickModal";
 import { extractEditionYear, hashTitle, posterTitleScale } from "../utils/helpers";
-import { Compass, Trophy, Search, X } from "lucide-react";
+import { Compass, Trophy, X } from "lucide-react";
 
 export default function Explore() {
   const { sports, tournaments, leagues, loading } = useSports();
 
-  const [teamQuery, setTeamQuery] = useState("");
   const [selectedSport, setSelectedSport] = useState("all");
   const [selectedKind, setSelectedKind] = useState("all");
   const [selectedTournament, setSelectedTournament] = useState("all");
-  const [yearQuery, setYearQuery] = useState("");
+  const [selectedYear, setSelectedYear] = useState("all");
   const [limit, setLimit] = useState(48);
   const [inspectedEdition, setInspectedEdition] = useState(null);
 
@@ -26,10 +25,28 @@ export default function Explore() {
     [tournaments, selectedSport]
   );
 
-  const filteredEditions = useMemo(() => {
-    const q = teamQuery.trim().toLowerCase();
-    const yrInput = yearQuery.trim().toLowerCase();
+  const availableYears = useMemo(() => {
+    const yearSet = new Set();
+    leagues.forEach((l) => {
+      const tour = l.tournament;
+      if (!tour) return;
 
+      const tourSportId = tour.sport?._id || tour.sport;
+      if (selectedSport !== "all" && tourSportId !== selectedSport) return;
+
+      const isLeague = tour.type === "League";
+      if (selectedKind === "tournament" && isLeague) return;
+      if (selectedKind === "league" && !isLeague) return;
+
+      if (selectedTournament !== "all" && tour._id !== selectedTournament) return;
+
+      const y = extractEditionYear(l);
+      if (y > 0) yearSet.add(y);
+    });
+    return Array.from(yearSet).sort((a, b) => b - a);
+  }, [leagues, selectedSport, selectedKind, selectedTournament]);
+
+  const filteredEditions = useMemo(() => {
     return leagues
       .filter((l) => {
         const tour = l.tournament;
@@ -44,23 +61,8 @@ export default function Explore() {
 
         if (selectedTournament !== "all" && tour._id !== selectedTournament) return false;
 
-        if (yrInput) {
-          const seasonStr = String(l.season || l.year || "").toLowerCase();
-          const yearNum = String(extractEditionYear(l) || "");
-          if (!seasonStr.includes(yrInput) && yearNum !== yrInput) return false;
-        }
-
-        if (q) {
-          const matchesAnyTeam = (l.teams || []).some((entry) => {
-            const tm = entry?.team;
-            if (!tm || typeof tm !== "object") return false;
-            return (
-              tm.name?.toLowerCase().includes(q) ||
-              tm.short?.toLowerCase().includes(q) ||
-              tm.teamIdentifier?.toLowerCase().includes(q)
-            );
-          });
-          if (!matchesAnyTeam) return false;
+        if (selectedYear !== "all" && extractEditionYear(l) !== Number(selectedYear)) {
+          return false;
         }
 
         return true;
@@ -72,25 +74,23 @@ export default function Explore() {
           String(b.tournament?.name || b.name || "")
         );
       });
-  }, [leagues, teamQuery, selectedSport, selectedKind, selectedTournament, yearQuery]);
+  }, [leagues, selectedSport, selectedKind, selectedTournament, selectedYear]);
 
   if (loading && leagues.length === 0) {
     return <Skeleton count={12} />;
   }
 
   const isFiltered =
-    Boolean(teamQuery.trim()) ||
     selectedSport !== "all" ||
     selectedKind !== "all" ||
     selectedTournament !== "all" ||
-    Boolean(yearQuery.trim());
+    selectedYear !== "all";
 
   const resetFilters = () => {
-    setTeamQuery("");
     setSelectedSport("all");
     setSelectedKind("all");
     setSelectedTournament("all");
-    setYearQuery("");
+    setSelectedYear("all");
     setLimit(48);
   };
 
@@ -133,27 +133,7 @@ export default function Explore() {
         <div className="section-rule" />
 
         <div className="p-3 sm:p-4 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)]">
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
-            <div className="form-group col-span-2 lg:col-span-1">
-              <label htmlFor="explore-team">Team</label>
-              <div className="relative">
-                <Search
-                  size={14}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
-                />
-                <input
-                  id="explore-team"
-                  type="search"
-                  placeholder="e.g. Real Madrid, India…"
-                  value={teamQuery}
-                  onChange={(e) => {
-                    setTeamQuery(e.target.value);
-                    setLimit(48);
-                  }}
-                  className="form-control !pl-9 !min-h-[40px]"
-                />
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
 
             <div className="form-group">
               <label htmlFor="explore-sport">Sport</label>
@@ -217,17 +197,23 @@ export default function Explore() {
 
             <div className="form-group">
               <label htmlFor="explore-year">Season / Year</label>
-              <input
+              <Picklist
                 id="explore-year"
-                type="text"
-                inputMode="numeric"
-                placeholder="e.g. 2024 or 2025-26"
-                value={yearQuery}
-                onChange={(e) => {
-                  setYearQuery(e.target.value);
+                value={selectedYear}
+                onChange={(val) => {
+                  setSelectedYear(val);
                   setLimit(48);
                 }}
-                className="form-control !min-h-[40px]"
+                columns={4}
+                disableSearch
+                hideInitials
+                options={[
+                  { value: "all", label: "All Years", fullWidth: true },
+                  ...availableYears.map((y) => ({
+                    value: String(y),
+                    label: String(y),
+                  })),
+                ]}
               />
             </div>
           </div>
@@ -304,7 +290,7 @@ export default function Explore() {
           <Trophy size={32} className="mx-auto mb-3 text-[var(--text-muted)]" />
           <h3 className="text-base font-bold text-[var(--text)]">No editions match your filters</h3>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Try searching with a different team name, sport, or clearing filters.
+            Try choosing a different sport, format, competition, or clearing filters.
           </p>
           {isFiltered && (
             <button

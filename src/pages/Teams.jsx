@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useSports } from "../context/SportsContext";
 import Skeleton from "../components/Skeleton";
+import Picklist from "../components/Picklist";
 import TeamQuickModal from "../components/TeamQuickModal";
 import {
   hashTitle,
@@ -9,15 +10,7 @@ import {
   getEraRecencyScore,
   sortErasByLatest,
 } from "../utils/helpers";
-import { Shield, Globe, Plus, Layers } from "lucide-react";
-
-const SPORT_THEME_COLORS = [
-  "#16a34a",
-  "#d97706",
-  "#0891b2",
-  "#a855f7",
-  "#7c3aed",
-];
+import { Shield, Globe, Plus, Layers, Users, Search, X } from "lucide-react";
 
 const TEAM_SECTIONS = {
   National: {
@@ -40,13 +33,18 @@ export default function Teams() {
   const {
     teams,
     sports,
+    tournaments,
     leagues,
     loading,
     isAdmin,
     openCreateTeamModal,
   } = useSports();
 
+  const [teamQuery, setTeamQuery] = useState("");
   const [selectedSport, setSelectedSport] = useState("all");
+  const [selectedType, setSelectedType] = useState("all"); // "all" | "National" | "League"
+  const [selectedTournament, setSelectedTournament] = useState("all");
+  const [selectedGroup, setSelectedGroup] = useState("all");
   const [viewMode, setViewMode] = useState("active"); // "active" | "all"
   const [inspectedTeam, setInspectedTeam] = useState(null);
 
@@ -73,6 +71,19 @@ export default function Teams() {
     return { titleWinsMap: titles, ruFinishesMap: rus, participationsMap: parts };
   }, [leagues]);
 
+  const collectTournamentIds = (tm) => {
+    const ids = new Set();
+    const single = tm.tournament?._id || tm.tournament;
+    if (single) ids.add(String(single));
+    if (Array.isArray(tm.tournaments)) {
+      tm.tournaments.forEach((t) => {
+        const id = t?._id || t;
+        if (id) ids.add(String(id));
+      });
+    }
+    return ids;
+  };
+
   const { distinctTeams, teamCanonicalMap } = useMemo(() => {
     const groups = new Map();
 
@@ -95,14 +106,26 @@ export default function Teams() {
       const allEraIds = g.eras.map((era) => String(era._id));
 
       const groupEra = g.eras.find((e) => e.groupName || e.groupIdentifier) || primary;
+      const groupSlug = String(groupEra?.groupIdentifier || groupEra?.groupName || "")
+        .trim()
+        .toLowerCase();
+      const groupLabel = String(groupEra?.groupName || groupEra?.groupIdentifier || "").trim();
+
       canonicalMap.set(g.key, {
         canonicalName: String(primary?.name || ""),
-        groupLabel: String(groupEra?.groupName || groupEra?.groupIdentifier || "").trim(),
+        groupSlug,
+        groupLabel,
       });
 
       let totalTitles = 0;
       let totalRus = 0;
       let totalParts = 0;
+      const linkedTourIds = new Set();
+
+      g.eras.forEach((era) => {
+        collectTournamentIds(era).forEach((tid) => linkedTourIds.add(tid));
+      });
+
       allEraIds.forEach((id) => {
         totalTitles += titleWinsMap.get(id) || 0;
         totalRus += ruFinishesMap.get(id) || 0;
@@ -113,6 +136,7 @@ export default function Teams() {
         ...primary,
         uniqueKey: g.key,
         canonicalKey: g.key,
+        linkedTourIds,
         erasCount: g.eras.length,
         totalTitles,
         totalRus,
@@ -135,6 +159,7 @@ export default function Teams() {
         ...t,
         uniqueKey: id,
         canonicalKey,
+        linkedTourIds: collectTournamentIds(t),
         erasCount: 1,
         totalTitles: titleWinsMap.get(id) || 0,
         totalRus: ruFinishesMap.get(id) || 0,
@@ -145,25 +170,54 @@ export default function Teams() {
 
   const baseList = viewMode === "active" ? distinctTeams : allEraRecords;
 
-  const sportCounts = useMemo(() => {
-    return sports
-      .map((s, idx) => {
-        const count = baseList.filter(
-          (t) => String(t.sport?._id || t.sport || "") === String(s._id)
-        ).length;
-        return {
-          id: s._id,
-          name: s.name,
-          count,
-          color: SPORT_THEME_COLORS[idx % SPORT_THEME_COLORS.length],
-        };
-      })
-      .filter((item) => item.count > 0)
-      .sort((a, b) => b.count - a.count);
-  }, [sports, baseList]);
+  const filteredTournaments = useMemo(
+    () =>
+      tournaments
+        .filter((t) => {
+          if (selectedSport !== "all" && String(t.sport?._id || t.sport) !== selectedSport) {
+            return false;
+          }
+          if (selectedType === "National" && t.type === "League") return false;
+          if (selectedType === "League" && t.type !== "League") return false;
+          return true;
+        })
+        .sort((a, b) => (a.name || "").localeCompare(b.name || "")),
+    [tournaments, selectedSport, selectedType]
+  );
+
+  const ownerGroupOptions = useMemo(() => {
+    const map = new Map();
+    baseList.forEach((t) => {
+      if (selectedSport !== "all" && String(t.sport?._id || t.sport || "") !== selectedSport) {
+        return;
+      }
+      const slug = String(
+        t.groupIdentifier ||
+          t.groupName ||
+          teamCanonicalMap.get(t.canonicalKey)?.groupSlug ||
+          ""
+      )
+        .trim()
+        .toLowerCase();
+      const label = String(
+        t.groupName ||
+          t.groupIdentifier ||
+          teamCanonicalMap.get(t.canonicalKey)?.groupLabel ||
+          ""
+      ).trim();
+      if (slug && label && !map.has(slug)) {
+        map.set(slug, { value: slug, label });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, undefined, { sensitivity: "base" })
+    );
+  }, [baseList, selectedSport, teamCanonicalMap]);
 
   const visibleTeams = useMemo(() => {
-    const getGroupName = (t) =>
+    const q = teamQuery.trim().toLowerCase();
+
+    const getGroupLabel = (t) =>
       String(
         t.groupName ||
           t.groupIdentifier ||
@@ -171,18 +225,54 @@ export default function Teams() {
           ""
       ).trim();
 
+    const getGroupSlug = (t) =>
+      String(
+        t.groupIdentifier ||
+          t.groupName ||
+          teamCanonicalMap.get(t.canonicalKey)?.groupSlug ||
+          ""
+      )
+        .trim()
+        .toLowerCase();
+
     const getTeamSortName = (t) =>
       String(teamCanonicalMap.get(t.canonicalKey)?.canonicalName || t.name || "");
 
     return baseList
       .filter((t) => {
         const sId = String(t.sport?._id || t.sport || "");
-        return selectedSport === "all" || sId === selectedSport;
+        if (selectedSport !== "all" && sId !== selectedSport) return false;
+
+        if (selectedType === "National" && t.type !== "National") return false;
+        if (selectedType === "League" && t.type === "National") return false;
+
+        if (selectedTournament !== "all" && !t.linkedTourIds?.has(selectedTournament)) {
+          return false;
+        }
+
+        if (selectedGroup === "standalone") {
+          if (getGroupSlug(t)) return false;
+        } else if (selectedGroup !== "all") {
+          if (getGroupSlug(t) !== selectedGroup) return false;
+        }
+
+        if (q) {
+          const matchName = t.name?.toLowerCase().includes(q);
+          const matchCity = t.city?.toLowerCase().includes(q);
+          const matchCountry = t.country?.toLowerCase().includes(q);
+          const matchGroup = getGroupLabel(t).toLowerCase().includes(q);
+          const matchIdent = t.teamIdentifier?.toLowerCase().includes(q);
+          if (!matchName && !matchCity && !matchCountry && !matchGroup && !matchIdent) {
+            return false;
+          }
+        }
+
+        return true;
       })
       .sort((a, b) => {
         // 1. Group wise (owned franchise groups first, sorted alphabetically by group name)
-        const groupA = getGroupName(a);
-        const groupB = getGroupName(b);
+        const groupA = getGroupLabel(a);
+        const groupB = getGroupLabel(b);
         if (groupA && !groupB) return -1;
         if (!groupA && groupB) return 1;
         if (groupA && groupB) {
@@ -214,11 +304,35 @@ export default function Teams() {
           sensitivity: "base",
         });
       });
-  }, [baseList, selectedSport, eraMaxYearMap, teamCanonicalMap]);
+  }, [
+    baseList,
+    teamQuery,
+    selectedSport,
+    selectedType,
+    selectedTournament,
+    selectedGroup,
+    eraMaxYearMap,
+    teamCanonicalMap,
+  ]);
 
   if (loading && teams.length === 0) {
     return <Skeleton count={12} />;
   }
+
+  const isFiltered =
+    Boolean(teamQuery.trim()) ||
+    selectedSport !== "all" ||
+    selectedType !== "all" ||
+    selectedTournament !== "all" ||
+    selectedGroup !== "all";
+
+  const resetFilters = () => {
+    setTeamQuery("");
+    setSelectedSport("all");
+    setSelectedType("all");
+    setSelectedTournament("all");
+    setSelectedGroup("all");
+  };
 
   const sections = ["National", "League"]
     .map((typeKey) => {
@@ -234,136 +348,186 @@ export default function Teams() {
     .filter((sec) => sec.items.length > 0);
 
   return (
-    <div>
-      {/* Stats Panel & Sport Split Bar (Matches Dashboard) */}
-      <section className="stats-panel" aria-label="Teams overview statistics">
-        <div className="stat-lead-group">
-          <div className="stat-lead-card">
-            <span className="stat-kicker">Clubs &amp; Nations</span>
-            <div className="stat-lead-value">
-              {distinctTeams.length}
-              <span className="stat-lead-unit">teams</span>
+    <div className="space-y-6">
+      {/* Header & Obsidian Filter Bar (Matches Explore Page) */}
+      <section
+        className="space-y-4"
+        style={{ "--theme-color": "#7c3aed", "--theme-border": "rgba(124, 58, 237, 0.25)" }}
+      >
+        <div className="section-header-bar">
+          <div className="section-header-left">
+            <div className="section-icon-tile">
+              <Users size={20} strokeWidth={2.2} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="section-title">Teams</h1>
+              <span className="section-count tabular-nums">
+                {visibleTeams.length}{" "}
+                {viewMode === "active"
+                  ? visibleTeams.length === 1
+                    ? "Team"
+                    : "Teams"
+                  : visibleTeams.length === 1
+                  ? "Era"
+                  : "Eras"}
+                {isFiltered ? " matching filters" : " tracked"}
+              </span>
             </div>
           </div>
 
-          <div className="stat-lead-card">
-            <span className="stat-kicker">Crest Eras</span>
-            <div className="stat-lead-value">
-              {allEraRecords.length}
-              <span className="stat-lead-unit">eras</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {isFiltered && (
+              <button
+                type="button"
+                className="btn-studio btn-ghost !h-8 !px-3 !text-xs"
+                onClick={resetFilters}
+              >
+                <X size={13} />
+                <span>Clear Filters</span>
+              </button>
+            )}
+
+            <div className="inline-flex items-center bg-[var(--surface)] border border-[var(--border)] rounded-[8px] p-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("active")}
+                className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
+                  viewMode === "active"
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--text-muted)] hover:text-white"
+                }`}
+              >
+                <Shield size={11} />
+                <span>Distinct</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("all")}
+                className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
+                  viewMode === "all"
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--text-muted)] hover:text-white"
+                }`}
+              >
+                <Layers size={11} />
+                <span>All Eras</span>
+              </button>
             </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() =>
+                  openCreateTeamModal({
+                    role: "general",
+                    sportId: selectedSport !== "all" ? selectedSport : "",
+                    tournamentId: selectedTournament !== "all" ? selectedTournament : "",
+                    type: selectedType !== "all" ? selectedType : "",
+                  })
+                }
+                className="btn-studio btn-primary !h-8 !px-3 !text-xs"
+                title="Add new team"
+              >
+                <Plus size={13} />
+                <span>Team</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="stat-split-card">
-          <div className="stat-split-header">
-            <span className="stat-kicker">Teams by sport</span>
+        <div className="section-rule" />
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <div className="inline-flex items-center bg-[var(--surface2)] border border-[var(--border)] rounded-[8px] p-0.5 gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("active")}
-                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
-                    viewMode === "active"
-                      ? "bg-[var(--accent)] text-white"
-                      : "text-[var(--text-muted)] hover:text-white"
-                  }`}
-                >
-                  <Shield size={11} />
-                  <span>Distinct</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("all")}
-                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
-                    viewMode === "all"
-                      ? "bg-[var(--accent)] text-white"
-                      : "text-[var(--text-muted)] hover:text-white"
-                  }`}
-                >
-                  <Layers size={11} />
-                  <span>All Eras</span>
-                </button>
+        <div className="p-3 sm:p-4 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)]">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+            <div className="form-group col-span-2 lg:col-span-1">
+              <label htmlFor="teams-search">Team</label>
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                />
+                <input
+                  id="teams-search"
+                  type="search"
+                  placeholder="Name, city, country…"
+                  value={teamQuery}
+                  onChange={(e) => setTeamQuery(e.target.value)}
+                  className="form-control !pl-9 !min-h-[40px]"
+                />
               </div>
-
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    openCreateTeamModal({
-                      role: "general",
-                      sportId: selectedSport !== "all" ? selectedSport : "",
-                    })
-                  }
-                  className="btn-studio btn-primary !h-7 !px-2.5 !text-[11px]"
-                  title="Add new team"
-                >
-                  <Plus size={12} />
-                  <span>Team</span>
-                </button>
-              )}
             </div>
-          </div>
 
-          <div className="split-bar" role="group" aria-label="Teams by sport bar">
-            {sportCounts.length > 0 ? (
-              sportCounts.map((seg) => {
-                const isSelected = selectedSport === seg.id;
-                const isDimmed = selectedSport !== "all" && !isSelected;
-                return (
-                  <button
-                    key={seg.id}
-                    type="button"
-                    className={`split-segment ${isDimmed ? "is-dimmed" : ""}`}
-                    style={{
-                      flexGrow: seg.count,
-                      backgroundColor: seg.color,
-                    }}
-                    title={`${seg.name}: ${seg.count} team${seg.count === 1 ? "" : "s"}`}
-                    aria-label={`Filter by ${seg.name}`}
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedSport(isSelected ? "all" : seg.id)}
-                  />
-                );
-              })
-            ) : (
-              <div className="w-full h-full bg-[var(--surface2)]" />
-            )}
-          </div>
+            <div className="form-group">
+              <label htmlFor="teams-sport">Sport</label>
+              <Picklist
+                id="teams-sport"
+                value={selectedSport}
+                onChange={(val) => {
+                  setSelectedSport(val);
+                  setSelectedTournament("all");
+                  setSelectedGroup("all");
+                }}
+                options={[
+                  { value: "all", label: "All Sports" },
+                  ...sports.map((s) => ({
+                    value: s._id,
+                    label: s.name,
+                    logo: s.imageUrl,
+                  })),
+                ]}
+              />
+            </div>
 
-          <div className="split-legend">
-            <button
-              type="button"
-              className={`split-legend-btn ${selectedSport === "all" ? "is-active" : ""}`}
-              style={{ "--seg-color": "var(--accent)" }}
-              aria-pressed={selectedSport === "all"}
-              onClick={() => setSelectedSport("all")}
-            >
-              <span>All Sports</span>
-              <span className="tabular-nums text-[var(--text-muted)]">{baseList.length}</span>
-            </button>
+            <div className="form-group">
+              <label htmlFor="teams-type">Type</label>
+              <Picklist
+                id="teams-type"
+                value={selectedType}
+                onChange={(val) => {
+                  setSelectedType(val);
+                  setSelectedTournament("all");
+                }}
+                options={[
+                  { value: "all", label: "All Types" },
+                  { value: "National", label: "National Teams" },
+                  { value: "League", label: "Club & Franchise" },
+                ]}
+              />
+            </div>
 
-            {sportCounts.map((seg) => {
-              const isSelected = selectedSport === seg.id;
-              const isDimmed = selectedSport !== "all" && !isSelected;
-              return (
-                <button
-                  key={seg.id}
-                  type="button"
-                  className={`split-legend-btn ${isSelected ? "is-active" : ""} ${
-                    isDimmed ? "is-dimmed" : ""
-                  }`}
-                  style={{ "--seg-color": seg.color }}
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedSport(isSelected ? "all" : seg.id)}
-                >
-                  <span className="split-legend-dot" style={{ backgroundColor: seg.color }} />
-                  <span>{seg.name}</span>
-                  <span className="tabular-nums text-[var(--text-muted)]">{seg.count}</span>
-                </button>
-              );
-            })}
+            <div className="form-group">
+              <label htmlFor="teams-comp">Competition</label>
+              <Picklist
+                id="teams-comp"
+                value={selectedTournament}
+                onChange={setSelectedTournament}
+                options={[
+                  { value: "all", label: "All Competitions" },
+                  ...filteredTournaments.map((t) => ({
+                    value: t._id,
+                    label: t.name,
+                    sub: t.type === "League" ? "Club" : "International",
+                    logo: t.imageUrl,
+                  })),
+                ]}
+                searchable
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="teams-group">Owner Group</label>
+              <Picklist
+                id="teams-group"
+                value={selectedGroup}
+                onChange={setSelectedGroup}
+                options={[
+                  { value: "all", label: "All Teams" },
+                  { value: "standalone", label: "Standalone Only" },
+                  ...ownerGroupOptions,
+                ]}
+                searchable
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -389,7 +553,14 @@ export default function Teams() {
                   <div className="min-w-0">
                     <h2 className="section-title">{theme.title}</h2>
                     <span className="section-count tabular-nums">
-                      {items.length} {items.length === 1 ? "Team" : "Teams"}
+                      {items.length}{" "}
+                      {viewMode === "active"
+                        ? items.length === 1
+                          ? "Team"
+                          : "Teams"
+                        : items.length === 1
+                        ? "Era"
+                        : "Eras"}
                     </span>
                   </div>
                 </div>
@@ -442,20 +613,31 @@ export default function Teams() {
       ) : (
         <div className="p-10 text-center rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)]">
           <Shield size={32} className="mx-auto mb-3 text-[var(--text-muted)]" />
-          <h3 className="text-lg font-bold text-[var(--text)]">No teams found</h3>
+          <h3 className="text-lg font-bold text-[var(--text)]">No teams match your filters</h3>
           <p className="text-sm text-[var(--text-muted)] max-w-md mx-auto mt-1">
-            No teams match the selected filter.
+            Try adjusting your search or clearing the active filters.
           </p>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => openCreateTeamModal({ role: "general" })}
-              className="btn-studio btn-primary mt-4"
-            >
-              <Plus size={16} />
-              <span>Add Team</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="btn-studio btn-ghost"
+              >
+                Clear Filters
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openCreateTeamModal({ role: "general" })}
+                className="btn-studio btn-primary"
+              >
+                <Plus size={16} />
+                <span>Add Team</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 

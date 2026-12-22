@@ -6,7 +6,6 @@ import {
   User,
   Menu,
   X,
-  LayoutDashboard,
   Trophy,
   Users,
   Compass,
@@ -25,10 +24,13 @@ export default function Topbar({ onOpenTitles }) {
 
   const navLinks = [
     {
-      to: "/",
-      label: "Dashboard",
-      icon: LayoutDashboard,
-      active: location.pathname === "/" || location.pathname.startsWith("/competition/"),
+      to: "/tournaments",
+      label: "Tournaments",
+      icon: Trophy,
+      active:
+        location.pathname === "/tournaments" ||
+        location.pathname.startsWith("/competition/") ||
+        location.pathname.startsWith("/c/"),
     },
     {
       to: "/explore",

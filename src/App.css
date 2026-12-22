@@ -1691,6 +1691,13 @@ a.stat-lead-card:hover {
   padding: 4px;
 }
 
+.picklist-options-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--picklist-cols, 4), minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+}
+
 .picklist-option {
   display: flex;
   align-items: center;
@@ -1701,7 +1708,29 @@ a.stat-lead-card:hover {
   cursor: pointer;
   font-size: 0.83rem;
   color: var(--text);
-  transition: background var(--transition);
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.picklist-option.is-full-row {
+  grid-column: 1 / -1;
+}
+
+.picklist-option.is-grid-tile {
+  justify-content: center;
+  padding: 7px 4px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.picklist-option.is-grid-tile.selected {
+  border-color: var(--accent);
+}
+
+.picklist-option.is-grid-tile .picklist-option-left {
+  justify-content: center;
 }
 
 .picklist-option:hover,
