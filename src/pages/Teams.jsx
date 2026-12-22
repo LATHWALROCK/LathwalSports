@@ -6,6 +6,7 @@ import {
   hashTitle,
   posterTitleScale,
   buildEraMaxYearMap,
+  getEraRecencyScore,
   sortErasByLatest,
 } from "../utils/helpers";
 import { Shield, Globe, Plus, Layers } from "lucide-react";
@@ -72,12 +73,14 @@ export default function Teams() {
     return { titleWinsMap: titles, ruFinishesMap: rus, participationsMap: parts };
   }, [leagues]);
 
-  const distinctTeams = useMemo(() => {
+  const { distinctTeams, teamCanonicalMap } = useMemo(() => {
     const groups = new Map();
 
     teams.forEach((t) => {
       const sportId = String(t.sport?._id || t.sport || "");
-      const ident = String(t.teamIdentifier || t._id || "").toLowerCase();
+      const ident = String(t.teamIdentifier || t.name || t._id || "")
+        .trim()
+        .toLowerCase();
       const key = `${sportId}___${ident}`;
       if (!groups.has(key)) {
         groups.set(key, { key, sportId, ident, eras: [] });
@@ -85,10 +88,17 @@ export default function Teams() {
       groups.get(key).eras.push(t);
     });
 
-    return Array.from(groups.values()).map((g) => {
+    const canonicalMap = new Map();
+    const list = Array.from(groups.values()).map((g) => {
       const sortedEras = sortErasByLatest(g.eras, eraMaxYearMap);
       const primary = sortedEras[0] || g.eras[0];
       const allEraIds = g.eras.map((era) => String(era._id));
+
+      const groupEra = g.eras.find((e) => e.groupName || e.groupIdentifier) || primary;
+      canonicalMap.set(g.key, {
+        canonicalName: String(primary?.name || ""),
+        groupLabel: String(groupEra?.groupName || groupEra?.groupIdentifier || "").trim(),
+      });
 
       let totalTitles = 0;
       let totalRus = 0;
@@ -102,20 +112,29 @@ export default function Teams() {
       return {
         ...primary,
         uniqueKey: g.key,
+        canonicalKey: g.key,
         erasCount: g.eras.length,
         totalTitles,
         totalRus,
         totalParts,
       };
     });
+
+    return { distinctTeams: list, teamCanonicalMap: canonicalMap };
   }, [teams, titleWinsMap, ruFinishesMap, participationsMap, eraMaxYearMap]);
 
   const allEraRecords = useMemo(() => {
     return teams.map((t) => {
       const id = String(t._id);
+      const sportId = String(t.sport?._id || t.sport || "");
+      const ident = String(t.teamIdentifier || t.name || t._id || "")
+        .trim()
+        .toLowerCase();
+      const canonicalKey = `${sportId}___${ident}`;
       return {
         ...t,
         uniqueKey: id,
+        canonicalKey,
         erasCount: 1,
         totalTitles: titleWinsMap.get(id) || 0,
         totalRus: ruFinishesMap.get(id) || 0,
@@ -144,17 +163,58 @@ export default function Teams() {
   }, [sports, baseList]);
 
   const visibleTeams = useMemo(() => {
+    const getGroupName = (t) =>
+      String(
+        t.groupName ||
+          t.groupIdentifier ||
+          teamCanonicalMap.get(t.canonicalKey)?.groupLabel ||
+          ""
+      ).trim();
+
+    const getTeamSortName = (t) =>
+      String(teamCanonicalMap.get(t.canonicalKey)?.canonicalName || t.name || "");
+
     return baseList
       .filter((t) => {
         const sId = String(t.sport?._id || t.sport || "");
         return selectedSport === "all" || sId === selectedSport;
       })
       .sort((a, b) => {
-        const diff = (b.totalTitles || 0) - (a.totalTitles || 0);
-        if (diff !== 0) return diff;
-        return (a.name || "").localeCompare(b.name || "");
+        // 1. Group wise (owned franchise groups first, sorted alphabetically by group name)
+        const groupA = getGroupName(a);
+        const groupB = getGroupName(b);
+        if (groupA && !groupB) return -1;
+        if (!groupA && groupB) return 1;
+        if (groupA && groupB) {
+          const groupCmp = groupA.localeCompare(groupB, undefined, { sensitivity: "base" });
+          if (groupCmp !== 0) return groupCmp;
+        }
+
+        // 2. Alphabetically by canonical team identity so all eras of the same team sit side-by-side
+        const teamNameCmp = getTeamSortName(a).localeCompare(getTeamSortName(b), undefined, {
+          sensitivity: "base",
+        });
+        if (teamNameCmp !== 0) return teamNameCmp;
+
+        if (a.canonicalKey !== b.canonicalKey) {
+          return String(a.canonicalKey || "").localeCompare(String(b.canonicalKey || ""));
+        }
+
+        // 3. Era wise within the same team (active/current era first, then past eras newest first)
+        const aCurr = Boolean(a.isCurrent);
+        const bCurr = Boolean(b.isCurrent);
+        if (aCurr !== bCurr) return aCurr ? -1 : 1;
+
+        const scoreA = getEraRecencyScore(a, eraMaxYearMap);
+        const scoreB = getEraRecencyScore(b, eraMaxYearMap);
+        if (scoreB.maxYear !== scoreA.maxYear) return scoreB.maxYear - scoreA.maxYear;
+        if (scoreB.createdTime !== scoreA.createdTime) return scoreB.createdTime - scoreA.createdTime;
+
+        return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          sensitivity: "base",
+        });
       });
-  }, [baseList, selectedSport]);
+  }, [baseList, selectedSport, eraMaxYearMap, teamCanonicalMap]);
 
   if (loading && teams.length === 0) {
     return <Skeleton count={12} />;

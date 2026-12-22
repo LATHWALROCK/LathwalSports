@@ -1,9 +1,14 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import { useSports } from "../context/SportsContext";
+import { apiConnector } from "../services/apiConnector";
+import { teamEndpoints } from "../services/apis";
+import { useOverlayClose, useEscapeClose } from "../hooks/useOverlayClose";
 import Logo from "../components/Logo";
+import Picklist from "../components/Picklist";
 import Skeleton from "../components/Skeleton";
-import { Plus, Edit2, Trash2, Trophy, Crown, ArrowLeft, ChevronDown } from "lucide-react";
+import { Plus, Edit2, Trash2, Trophy, Crown, ArrowLeft, ChevronDown, Users, X } from "lucide-react";
 import {
   formatLocation,
   extractEditionYear,
@@ -21,14 +26,30 @@ export default function CompetitionDetail() {
     leagues,
     loading,
     isAdmin,
+    fetchEverything,
     openAddEditionModal,
     openEditEditionModal,
     openEditTournamentModal,
+    openCreateTeamModal,
     openDeleteConfirmModal,
     openDeleteTournamentModal,
   } = useSports();
 
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [teamsOpen, setTeamsOpen] = useState(false);
+  const [addExistingOpen, setAddExistingOpen] = useState(false);
+  const [selectedExistingTeamId, setSelectedExistingTeamId] = useState("");
+  const [addingExistingTeam, setAddingExistingTeam] = useState(false);
+
+  const closeAddExistingModal = useCallback(() => {
+    if (!addingExistingTeam) {
+      setAddExistingOpen(false);
+      setSelectedExistingTeamId("");
+    }
+  }, [addingExistingTeam]);
+
+  const addExistingOverlayHandlers = useOverlayClose(closeAddExistingModal, addExistingOpen);
+  useEscapeClose(addExistingOpen, closeAddExistingModal, 230);
 
   const tournament = tournaments.find((t) => t._id === id);
 
@@ -173,6 +194,106 @@ export default function CompetitionDetail() {
     summaryLeaderboard.length > 0 && summaryLeaderboard[0].wins.length > 0
       ? summaryLeaderboard[0]
       : null;
+
+  const { associatedTeams, existingEligibleTeams } = useMemo(() => {
+    if (!tournament) return { associatedTeams: [], existingEligibleTeams: [] };
+
+    const tourIdStr = String(tournament._id);
+    const tourSportId = String(tournament.sport?._id || tournament.sport || "");
+    const expectedTeamType = tournament.type === "League" ? "League" : "National";
+
+    const isLinkedToTournament = (tm) => {
+      if (String(tm.tournament?._id || tm.tournament || "") === tourIdStr) return true;
+      if (Array.isArray(tm.tournaments)) {
+        return tm.tournaments.some((t) => String(t?._id || t || "") === tourIdStr);
+      }
+      return false;
+    };
+
+    const linked = [];
+    const eligible = [];
+
+    teams.forEach((tm) => {
+      if (isLinkedToTournament(tm)) {
+        linked.push(tm);
+        return;
+      }
+      const tmSportId = String(tm.sport?._id || tm.sport || "");
+      if (tourSportId && tmSportId !== tourSportId) return;
+      if (tm.type !== expectedTeamType) return;
+      eligible.push(tm);
+    });
+
+    const sortAlphaEra = (a, b) => {
+      const aCurr = Boolean(a.isCurrent);
+      const bCurr = Boolean(b.isCurrent);
+      if (aCurr !== bCurr) return aCurr ? -1 : 1;
+      return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+        sensitivity: "base",
+      });
+    };
+
+    linked.sort(sortAlphaEra);
+    eligible.sort(sortAlphaEra);
+
+    return { associatedTeams: linked, existingEligibleTeams: eligible };
+  }, [tournament, teams]);
+
+  const handleAddExistingTeamSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedExistingTeamId || !tournament) {
+      toast.error("Please select an existing team");
+      return;
+    }
+
+    const tm = teams.find((t) => String(t._id) === String(selectedExistingTeamId));
+    if (!tm) {
+      toast.error("Selected team not found");
+      return;
+    }
+
+    setAddingExistingTeam(true);
+    const toastId = toast.loading(`Adding ${tm.name} to ${tournament.name}...`);
+
+    try {
+      const tourIds = [];
+      if (Array.isArray(tm.tournaments)) {
+        tm.tournaments.forEach((t) => {
+          const tid = String(t?._id || t || "");
+          if (tid && !tourIds.includes(tid)) tourIds.push(tid);
+        });
+      }
+      const singleTid = String(tm.tournament?._id || tm.tournament || "");
+      if (singleTid && !tourIds.includes(singleTid)) tourIds.push(singleTid);
+      const targetTid = String(tournament._id);
+      if (!tourIds.includes(targetTid)) tourIds.push(targetTid);
+
+      const res = await apiConnector("PUT", teamEndpoints.UPDATE_TEAM, {
+        _id: tm._id,
+        name: tm.name,
+        sport: String(tm.sport?._id || tm.sport),
+        type: tm.type,
+        tournaments: JSON.stringify(tourIds),
+        tournament: tourIds[0] || "",
+      });
+
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || "Failed to add team to competition");
+      }
+
+      toast.success(`Added ${tm.name} to ${tournament.name}!`, { id: toastId });
+      await fetchEverything();
+      setAddExistingOpen(false);
+      setSelectedExistingTeamId("");
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || err.message || "Failed to add team", {
+        id: toastId,
+      });
+    } finally {
+      setAddingExistingTeam(false);
+    }
+  };
 
   if (loading && tournaments.length === 0) {
     return <Skeleton count={6} />;
@@ -600,6 +721,86 @@ export default function CompetitionDetail() {
         </div>
       </section>
 
+      {/* Competition Teams Management & Registry */}
+      <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+        <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <button
+            type="button"
+            onClick={() => setTeamsOpen((prev) => !prev)}
+            aria-expanded={teamsOpen}
+            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer hover:opacity-90"
+          >
+            <Users size={16} className="text-[#60a5fa] shrink-0" />
+            <span className="text-sm font-bold text-[var(--text)]">Competition Teams</span>
+            <span className="studio-pill tabular-nums">{associatedTeams.length}</span>
+            <ChevronDown
+              size={15}
+              className={`text-[var(--text-muted)] transition-transform duration-200 ${
+                teamsOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn-studio btn-ghost !h-8 !px-2.5 !text-xs"
+                onClick={() => {
+                  setSelectedExistingTeamId("");
+                  setAddExistingOpen(true);
+                }}
+              >
+                <Plus size={13} />
+                <span>Add Existing Team</span>
+              </button>
+              <button
+                type="button"
+                className="btn-studio btn-primary !h-8 !px-2.5 !text-xs"
+                onClick={() =>
+                  openCreateTeamModal({
+                    role: "general",
+                    sportId: String(tournament.sport?._id || tournament.sport || ""),
+                    tournamentId: tournament._id,
+                    type: tournament.type === "League" ? "League" : "National",
+                  })
+                }
+              >
+                <Plus size={13} />
+                <span>Create New Team</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {teamsOpen && (
+          <div className="border-t border-[var(--border)] p-4">
+            {associatedTeams.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {associatedTeams.map((tm) => (
+                  <Link
+                    key={tm._id}
+                    to={`/team/${tm._id}`}
+                    className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[9px] bg-[var(--surface2)] border border-[var(--border)] hover:border-[var(--border-hover)] text-xs font-medium text-[var(--text)] transition-colors"
+                    title={`${tm.name}${!tm.isCurrent ? " (Past Era)" : ""}`}
+                  >
+                    <Logo url={tm.imageUrl} label={tm.name} size="xs" />
+                    <span>{tm.name}</span>
+                    {!tm.isCurrent && (
+                      <span className="text-[10px] text-[var(--text-muted)]">(Past Era)</span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] m-0">
+                No teams linked to this competition yet.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Roll of Honour Editions Grid */}
       <section className="space-y-4">
         <div className="section-header-bar">
@@ -795,6 +996,89 @@ export default function CompetitionDetail() {
           </div>
         )}
       </section>
+
+      {/* Add Existing Team Modal */}
+      {addExistingOpen && (
+        <div
+          className="modal-overlay sub-modal"
+          onPointerDown={addExistingOverlayHandlers.onPointerDown}
+          onClick={addExistingOverlayHandlers.onClick}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add Existing Team"
+        >
+          <div className="modal-dialog sm" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>
+                <Users size={17} className="text-[#60a5fa]" />
+                <span>Add Existing Team</span>
+              </h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={closeAddExistingModal}
+                disabled={addingExistingTeam}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddExistingTeamSubmit}>
+              <div className="modal-body">
+                <p className="text-xs text-[var(--text-muted)] m-0">
+                  Link an existing {tournament.sport?.name || ""}{" "}
+                  {tournament.type === "League" ? "club/franchise" : "national"} team to{" "}
+                  <b className="text-[var(--text)]">{tournament.name}</b>.
+                </p>
+
+                <div className="form-group">
+                  <label htmlFor="existing-team-select">Select Team *</label>
+                  <Picklist
+                    id="existing-team-select"
+                    variant="modal"
+                    value={selectedExistingTeamId}
+                    onChange={setSelectedExistingTeamId}
+                    disabled={existingEligibleTeams.length === 0}
+                    placeholder={
+                      existingEligibleTeams.length === 0
+                        ? "All matching teams are already linked"
+                        : "Search & select existing team…"
+                    }
+                    options={existingEligibleTeams.map((tm) => ({
+                      value: tm._id,
+                      label: tm.name,
+                      sub: !tm.isCurrent
+                        ? "Past Era"
+                        : formatLocation(tm.city, tm.country) || "",
+                      logo: tm.imageUrl,
+                    }))}
+                    searchable
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn-studio btn-ghost"
+                  onClick={closeAddExistingModal}
+                  disabled={addingExistingTeam}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-studio btn-primary"
+                  disabled={addingExistingTeam || !selectedExistingTeamId}
+                >
+                  {addingExistingTeam ? "Adding..." : "Add Team"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
