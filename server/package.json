@@ -6,7 +6,8 @@
 	"scripts": {
 		"start": "node index.js",
 		"dev": "nodemon index.js",
-		"remove-team-city-country": "node scripts/removeTeamCityCountry.js"
+		"remove-team-city-country": "node scripts/removeTeamCityCountry.js",
+		"convert-conference-runnerups": "node scripts/convertConferenceRunnerUpsToParticipants.js"
 	},
 	"keywords": [
 		"studynotion-backend"

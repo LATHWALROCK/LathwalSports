@@ -54,6 +54,46 @@ const parseTeamsFromBody = (body) => {
   return { teams };
 };
 
+// Normalize teams per editionFormat:
+// - standard: strip any stray branch/branchPosition metadata
+// - conference_final & split_leagues: conference/branch runner-ups (branchPosition > 1) become plain participants
+const sanitizeTeamsForFormat = (teams, editionFormat) => {
+  if (!Array.isArray(teams)) return [];
+
+  return teams.map((entry) => {
+    const base = { team: entry.team };
+
+    if (editionFormat === "standard") {
+      if (entry.position === 1 || entry.position === 2) {
+        base.position = entry.position;
+      }
+      return base;
+    }
+
+    if (editionFormat === "split_leagues") {
+      if (entry.branch && entry.branchPosition === 1) {
+        base.position = 1;
+        base.branch = entry.branch;
+        base.branchPosition = 1;
+      }
+      return base;
+    }
+
+    // conference_final: only branchPosition === 1 (conference winners) keep branch metadata;
+    // any branch runner-up becomes a plain participant; overall final winner/runner-up must be a conference winner.
+    if (entry.branch && entry.branchPosition === 1) {
+      base.branch = entry.branch;
+      base.branchPosition = 1;
+      if (entry.position === 1 || entry.position === 2) {
+        base.position = entry.position;
+      }
+      return base;
+    }
+
+    return base;
+  });
+};
+
 exports.createLeague = async (req, res) => {
   try {
     let { name, year, season, sport, tournament, shared, editionFormat, branches } = req.body;
@@ -110,6 +150,7 @@ exports.createLeague = async (req, res) => {
 
     const cleanFormat = normalizeEditionFormat(editionFormat);
     const cleanBranches = cleanFormat === "standard" ? [] : parseBranches(branches);
+    const cleanTeams = sanitizeTeamsForFormat(teams, cleanFormat);
 
     // save league
     const league = await League.create({
@@ -119,7 +160,7 @@ exports.createLeague = async (req, res) => {
       sport,
       tournament,
       leagueImageUrl,
-      teams,
+      teams: cleanTeams,
       shared: shared === "true" || shared === true,
       editionFormat: cleanFormat,
       branches: cleanBranches,
@@ -234,6 +275,7 @@ exports.updateLeague = async (req, res) => {
 
     const cleanFormat = normalizeEditionFormat(editionFormat);
     const cleanBranches = cleanFormat === "standard" ? [] : parseBranches(branches);
+    const cleanTeams = sanitizeTeamsForFormat(teams, cleanFormat);
 
     // Prepare update data
     const updateData = {
@@ -242,7 +284,7 @@ exports.updateLeague = async (req, res) => {
       season: season || String(year),
       sport,
       tournament,
-      teams,
+      teams: cleanTeams,
       shared: shared === "true" || shared === true,
       editionFormat: cleanFormat,
       branches: cleanBranches,
@@ -413,14 +455,11 @@ exports.bulkUpdateTeamInLeagues = async (req, res) => {
         }
         nextTeams.push(entry);
       } else if (role === "runnerUp") {
-        demoteOverallPosition(2);
-        if (cleanBranch) demoteBranchWinner(cleanBranch, isConfFinal);
-        const entry = { team: eraId, position: 2 };
-        if (cleanBranch) {
-          entry.branch = cleanBranch;
-          entry.branchPosition = 1;
+        if (isConfFinal || isSplit) {
+          continue;
         }
-        nextTeams.push(entry);
+        demoteOverallPosition(2);
+        nextTeams.push({ team: eraId, position: 2 });
       } else if (role === "branchWinner") {
         const targetBranch = cleanBranch || league.branches?.[0] || "";
         if (!targetBranch) continue;
