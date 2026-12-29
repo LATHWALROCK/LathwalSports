@@ -1,4 +1,5 @@
 const League = require("../models/League");
+const Team = require("../models/Team");
 const cloudinary = require("cloudinary").v2;
 
 const ALLOWED_EDITION_FORMATS = new Set(["standard", "split_leagues", "conference_final"]);
@@ -316,6 +317,176 @@ exports.getLeagueByTeam = async (req, res) => {
       success: false,
       error: err.message,
       message: "Server error",
+    });
+  }
+};
+
+exports.bulkUpdateTeamInLeagues = async (req, res) => {
+  try {
+    const { eraIds, updates } = req.body;
+
+    if (!Array.isArray(eraIds) || eraIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Team era IDs are required",
+      });
+    }
+
+    if (!Array.isArray(updates) || updates.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one edition update is required",
+      });
+    }
+
+    const eraSet = new Set(eraIds.map((id) => String(id)));
+    const leagueIds = [...new Set(updates.map((u) => u.leagueId).filter(Boolean))];
+    const leagueDocs = await League.find({ _id: { $in: leagueIds } }).lean();
+    const leagueMap = new Map(leagueDocs.map((l) => [String(l._id), l]));
+
+    const leagueBulkOps = [];
+    const teamTournamentLinks = new Map();
+
+    for (const upd of updates) {
+      const league = leagueMap.get(String(upd.leagueId));
+      if (!league) continue;
+
+      const role = String(upd.role || "").trim();
+      const eraId = upd.eraId ? String(upd.eraId) : "";
+      const cleanBranch = upd.branch ? String(upd.branch).trim() : "";
+
+      if (role !== "remove" && (!eraId || !eraSet.has(eraId))) {
+        continue;
+      }
+
+      // Remove any existing slot held by any era of this team before applying the new assignment
+      const nextTeams = (league.teams || [])
+        .filter((entry) => !eraSet.has(String(entry.team)))
+        .map((entry) => {
+          const item = { team: entry.team };
+          if (entry.position !== undefined && entry.position !== null) item.position = entry.position;
+          if (entry.branch) item.branch = entry.branch;
+          if (entry.branchPosition !== undefined && entry.branchPosition !== null) {
+            item.branchPosition = entry.branchPosition;
+          }
+          return item;
+        });
+
+      const demoteOverallPosition = (pos) => {
+        nextTeams.forEach((entry) => {
+          if (entry.position === pos) delete entry.position;
+        });
+      };
+
+      const demoteBranchWinner = (branchName, alsoClearOverall) => {
+        nextTeams.forEach((entry) => {
+          if (entry.branch === branchName && entry.branchPosition === 1) {
+            delete entry.branch;
+            delete entry.branchPosition;
+            if (alsoClearOverall) delete entry.position;
+          }
+        });
+      };
+
+      const isConfFinal = league.editionFormat === "conference_final";
+      const isSplit = league.editionFormat === "split_leagues";
+
+      if (role === "participant") {
+        nextTeams.push({ team: eraId });
+      } else if (role === "winner") {
+        demoteOverallPosition(1);
+        if (isConfFinal && cleanBranch) {
+          demoteOverallPosition(2);
+          demoteBranchWinner(cleanBranch, true);
+          nextTeams.forEach((entry) => {
+            if (entry.branch && entry.branch !== cleanBranch && entry.branchPosition === 1) {
+              entry.position = 2;
+            }
+          });
+        } else if (cleanBranch) {
+          demoteBranchWinner(cleanBranch, false);
+        }
+        const entry = { team: eraId, position: 1 };
+        if (cleanBranch) {
+          entry.branch = cleanBranch;
+          entry.branchPosition = 1;
+        }
+        nextTeams.push(entry);
+      } else if (role === "runnerUp") {
+        demoteOverallPosition(2);
+        if (cleanBranch) demoteBranchWinner(cleanBranch, isConfFinal);
+        const entry = { team: eraId, position: 2 };
+        if (cleanBranch) {
+          entry.branch = cleanBranch;
+          entry.branchPosition = 1;
+        }
+        nextTeams.push(entry);
+      } else if (role === "branchWinner") {
+        const targetBranch = cleanBranch || league.branches?.[0] || "";
+        if (!targetBranch) continue;
+        demoteBranchWinner(targetBranch, isSplit || isConfFinal);
+        const entry = { team: eraId, branch: targetBranch, branchPosition: 1 };
+        if (isSplit) {
+          entry.position = 1;
+        } else if (isConfFinal) {
+          const hasOtherOverallWinner = nextTeams.some(
+            (item) => item.position === 1 && item.branch !== targetBranch
+          );
+          if (hasOtherOverallWinner) {
+            demoteOverallPosition(2);
+            entry.position = 2;
+          }
+        }
+        nextTeams.push(entry);
+      } else if (role !== "remove") {
+        continue;
+      }
+
+      // If a conference_final edition no longer has an overall winner, clear any dangling runner-up position
+      if (isConfFinal && !nextTeams.some((entry) => entry.position === 1)) {
+        demoteOverallPosition(2);
+      }
+
+      if (role !== "remove" && league.tournament) {
+        if (!teamTournamentLinks.has(eraId)) {
+          teamTournamentLinks.set(eraId, new Set());
+        }
+        teamTournamentLinks.get(eraId).add(String(league.tournament));
+      }
+
+      leagueBulkOps.push({
+        updateOne: {
+          filter: { _id: league._id },
+          update: { $set: { teams: nextTeams } },
+        },
+      });
+    }
+
+    if (leagueBulkOps.length > 0) {
+      await League.bulkWrite(leagueBulkOps);
+    }
+
+    if (teamTournamentLinks.size > 0) {
+      const teamBulkOps = Array.from(teamTournamentLinks.entries()).map(([tid, tourSet]) => ({
+        updateOne: {
+          filter: { _id: tid },
+          update: { $addToSet: { tournaments: { $each: Array.from(tourSet) } } },
+        },
+      }));
+      await Team.bulkWrite(teamBulkOps);
+    }
+
+    return res.status(200).json({
+      success: true,
+      updatedCount: leagueBulkOps.length,
+      message: `Updated ${leagueBulkOps.length} ${leagueBulkOps.length === 1 ? "edition" : "editions"} successfully`,
+    });
+  } catch (err) {
+    console.error("BULK UPDATE TEAM IN LEAGUES ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+      message: "Failed to bulk update editions",
     });
   }
 };

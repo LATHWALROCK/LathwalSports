@@ -36,5 +36,6 @@ export const leagueEndpoints = {
   GET_LEAGUE: BASE_URL + "/post/getLeague",
   GET_LEAGUE_BY_TEAM: BASE_URL + "/post/getLeagueByTeam",
   UPDATE_LEAGUE: BASE_URL + "/post/updateLeague",
+  BULK_UPDATE_TEAM_IN_LEAGUES: BASE_URL + "/post/bulkUpdateTeamInLeagues",
   DELETE_LEAGUE: BASE_URL + "/post/deleteLeague",
 }

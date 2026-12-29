@@ -1,8 +1,9 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useSports } from "../context/SportsContext";
 import Logo from "../components/Logo";
 import Skeleton from "../components/Skeleton";
+import BulkTeamEditionsModal from "../components/modals/BulkTeamEditionsModal";
 import { Trophy, Edit2, Trash2, Plus, ArrowLeft, Layers, Globe, Award } from "lucide-react";
 import {
   extractEditionYear,
@@ -23,6 +24,8 @@ export default function TeamDetail() {
     openEditTeamModal,
     openDeleteTeamModal,
   } = useSports();
+
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   const eraMaxYearMap = useMemo(() => buildEraMaxYearMap(leagues), [leagues]);
 
@@ -531,6 +534,17 @@ export default function TeamDetail() {
               </span>
             </div>
           </div>
+
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn-studio btn-primary"
+              onClick={() => setBulkModalOpen(true)}
+            >
+              <Layers size={14} />
+              <span>Bulk Update Editions</span>
+            </button>
+          )}
         </div>
 
         <div
@@ -619,6 +633,13 @@ export default function TeamDetail() {
           </div>
         )}
       </section>
+
+      <BulkTeamEditionsModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        team={currentVersion}
+        teamEras={teamEras}
+      />
     </div>
   );
 }
