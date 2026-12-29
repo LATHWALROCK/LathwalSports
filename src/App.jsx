@@ -17,6 +17,7 @@ import CreateTournamentModal from "./components/modals/CreateTournamentModal";
 import CreateTeamModal from "./components/modals/CreateTeamModal";
 import DeleteEditionModal from "./components/modals/DeleteEditionModal";
 import DeleteTournamentModal from "./components/modals/DeleteTournamentModal";
+import DeleteTeamModal from "./components/modals/DeleteTeamModal";
 
 import "./App.css";
 
@@ -60,6 +61,7 @@ function AppContent() {
       <CreateTeamModal />
       <DeleteEditionModal />
       <DeleteTournamentModal />
+      <DeleteTeamModal />
     </div>
   );
 }

@@ -282,21 +282,45 @@ exports.getTeamBySport = async (req, res) => {
 
 exports.deleteTeam = async (req, res) => {
     try {
-        const { _id, name } = req.body;
-        const query = _id ? { _id } : { name };
+        const { _id, name, scope } = req.body;
+        const target = _id ? await Team.findById(_id) : await Team.findOne({ name });
 
-        const deletedTeam = await Team.findOneAndDelete(query);
-
-        if (!deletedTeam) {
+        if (!target) {
             return res.status(404).json({
                 success: false,
                 message: "Team not found",
             });
         }
 
+        let idsToDelete = [target._id];
+
+        if (scope === "team" && target.teamIdentifier) {
+            const matchingQuery = { teamIdentifier: target.teamIdentifier };
+            if (target.sport) {
+                matchingQuery.sport = target.sport;
+            }
+            const matchingEras = await Team.find(matchingQuery, { _id: 1 }).lean();
+            if (matchingEras.length > 0) {
+                idsToDelete = matchingEras.map((e) => e._id);
+            }
+        }
+
+        await League.updateMany(
+            { "teams.team": { $in: idsToDelete } },
+            { $pull: { teams: { team: { $in: idsToDelete } } } }
+        );
+
+        const deletedRes = await Team.deleteMany({ _id: { $in: idsToDelete } });
+        const deletedCount = deletedRes.deletedCount || 0;
+
         return res.status(200).json({
             success: true,
-            message: `Team deleted successfully`,
+            deletedCount,
+            deletedIds: idsToDelete,
+            message:
+                scope === "team"
+                    ? `Deleted '${target.name}' (${deletedCount} era${deletedCount === 1 ? "" : "s"}) successfully`
+                    : `Deleted era '${target.name}' successfully`,
         });
     } catch (error) {
         console.error(error);

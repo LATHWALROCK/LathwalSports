@@ -79,6 +79,14 @@ export function SportsProvider({ children }) {
     onSuccessCallback: null,
   });
 
+  const [deleteTeamModal, setDeleteTeamModal] = useState({
+    isOpen: false,
+    team: null,
+    mode: "team", // "team" | "era"
+    eraLabel: "",
+    onSuccessCallback: null,
+  });
+
   // Fetch all database records
   const fetchEverything = useCallback(async () => {
     setLoading(true);
@@ -255,6 +263,29 @@ export function SportsProvider({ children }) {
     });
   };
 
+  const openDeleteTeamModal = (
+    team,
+    { mode = "team", eraLabel = "", onSuccessCallback = null, callback = null } = {}
+  ) => {
+    setDeleteTeamModal({
+      isOpen: true,
+      team,
+      mode,
+      eraLabel,
+      onSuccessCallback: onSuccessCallback || callback || null,
+    });
+  };
+
+  const closeDeleteTeamModal = () => {
+    setDeleteTeamModal({
+      isOpen: false,
+      team: null,
+      mode: "team",
+      eraLabel: "",
+      onSuccessCallback: null,
+    });
+  };
+
   return (
     <SportsContext.Provider
       value={{
@@ -288,6 +319,9 @@ export function SportsProvider({ children }) {
         deleteTournamentModal,
         openDeleteTournamentModal,
         closeDeleteTournamentModal,
+        deleteTeamModal,
+        openDeleteTeamModal,
+        closeDeleteTeamModal,
       }}
     >
       {children}

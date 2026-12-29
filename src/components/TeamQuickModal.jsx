@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Trophy, ArrowUpRight, Globe, Layers } from "lucide-react";
+import { Edit2, Trash2, Trophy, ArrowUpRight, Globe, Layers } from "lucide-react";
 import Logo from "./Logo";
 import { useSports } from "../context/SportsContext";
 import { useOverlayClose, useEscapeClose } from "../hooks/useOverlayClose";
@@ -10,7 +10,7 @@ import { useOverlayClose, useEscapeClose } from "../hooks/useOverlayClose";
  * No X button and no Close button; closes by clicking outside or pressing Escape.
  */
 export default function TeamQuickModal({ team, onClose }) {
-  const { isAdmin, openEditTeamModal } = useSports();
+  const { isAdmin, openEditTeamModal, openDeleteTeamModal } = useSports();
 
   const overlayHandlers = useOverlayClose(onClose, Boolean(team));
   useEscapeClose(Boolean(team), onClose, 200);
@@ -47,18 +47,32 @@ export default function TeamQuickModal({ team, onClose }) {
           <div className="gd-stage-actions">
             <div className="flex items-center gap-1.5">
               {isAdmin && (
-                <button
-                  type="button"
-                  className="gd-float-btn !w-8 !p-0"
-                  onClick={() => {
-                    onClose();
-                    openEditTeamModal(team);
-                  }}
-                  title="Edit team"
-                  aria-label="Edit team"
-                >
-                  <Edit2 size={14} />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="gd-float-btn !w-8 !p-0"
+                    onClick={() => {
+                      onClose();
+                      openEditTeamModal(team);
+                    }}
+                    title="Edit team"
+                    aria-label="Edit team"
+                  >
+                    <Edit2 size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="gd-float-btn !w-8 !p-0"
+                    onClick={() => {
+                      onClose();
+                      openDeleteTeamModal(team, { mode: "team" });
+                    }}
+                    title="Delete team"
+                    aria-label="Delete team"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
               )}
             </div>
 

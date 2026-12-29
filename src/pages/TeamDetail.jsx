@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useSports } from "../context/SportsContext";
 import Logo from "../components/Logo";
 import Skeleton from "../components/Skeleton";
-import { Trophy, Edit2, Plus, ArrowLeft, Layers, Globe, Award } from "lucide-react";
+import { Trophy, Edit2, Trash2, Plus, ArrowLeft, Layers, Globe, Award } from "lucide-react";
 import {
   extractEditionYear,
   buildEraMaxYearMap,
@@ -21,6 +21,7 @@ export default function TeamDetail() {
     isAdmin,
     openCreateTeamModal,
     openEditTeamModal,
+    openDeleteTeamModal,
   } = useSports();
 
   const eraMaxYearMap = useMemo(() => buildEraMaxYearMap(leagues), [leagues]);
@@ -197,21 +198,50 @@ export default function TeamDetail() {
         />
 
         {isAdmin && (
-          <button
-            type="button"
-            className="btn-icon edit absolute top-4 right-4 z-20"
-            onClick={() => openEditTeamModal(currentVersion)}
-            title="Edit team"
-            aria-label="Edit team"
-          >
-            <Edit2 size={14} />
-          </button>
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5">
+            <button
+              type="button"
+              className="btn-icon edit"
+              onClick={() => openEditTeamModal(currentVersion)}
+              title="Edit team"
+              aria-label="Edit team"
+            >
+              <Edit2 size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn-icon del"
+              onClick={() =>
+                openDeleteTeamModal(currentVersion, {
+                  mode: "team",
+                  eraLabel:
+                    teamEras.find((e) => String(e._id) === String(currentVersion._id))?.eraDisplay ||
+                    "",
+                  onSuccessCallback: (deletedScope) => {
+                    if (deletedScope === "team" || teamEras.length <= 1) {
+                      navigate("/teams");
+                    } else if (String(currentVersion._id) === String(id)) {
+                      const remaining = teamEras.filter(
+                        (e) => String(e._id) !== String(currentVersion._id)
+                      );
+                      if (remaining.length > 0) navigate(`/team/${remaining[remaining.length - 1]._id}`);
+                      else navigate("/teams");
+                    }
+                  },
+                })
+              }
+              title="Delete team"
+              aria-label="Delete team"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
         )}
 
         <div className="relative z-10 p-4 sm:p-7 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-7">
           <Logo url={currentVersion.imageUrl} label={currentVersion.name} size="xl" />
 
-          <div className={`flex-1 min-w-0 w-full text-center sm:text-left ${isAdmin ? "sm:pr-12" : ""}`}>
+          <div className={`flex-1 min-w-0 w-full text-center sm:text-left ${isAdmin ? "sm:pr-20" : ""}`}>
             <div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <span className="studio-pill green">{currentVersion.sport?.name || "Sport"}</span>
@@ -375,6 +405,34 @@ export default function TeamDetail() {
                             aria-label={`Edit ${era.name}`}
                           >
                             <Edit2 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-icon del"
+                            onClick={() =>
+                              openDeleteTeamModal(era, {
+                                mode: "era",
+                                eraLabel: era.eraDisplay,
+                                onSuccessCallback: (deletedScope) => {
+                                  if (deletedScope === "team" || teamEras.length <= 1) {
+                                    navigate("/teams");
+                                  } else if (String(era._id) === String(id)) {
+                                    const remaining = teamEras.filter(
+                                      (e) => String(e._id) !== String(era._id)
+                                    );
+                                    if (remaining.length > 0) {
+                                      navigate(`/team/${remaining[remaining.length - 1]._id}`);
+                                    } else {
+                                      navigate("/teams");
+                                    }
+                                  }
+                                },
+                              })
+                            }
+                            title={`Delete era ${era.eraDisplay}`}
+                            aria-label={`Delete era ${era.eraDisplay}`}
+                          >
+                            <Trash2 size={13} />
                           </button>
                         </div>
                       )}
