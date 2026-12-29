@@ -57,7 +57,7 @@ const leagueSchema = new mongoose.Schema(
         },
         editionFormat: {
             type: String,
-            enum: ["standard", "split_leagues", "conference_final"],
+            enum: ["standard", "conference_final"],
             default: "standard",
         },
         branches: [

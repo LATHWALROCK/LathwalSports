@@ -147,7 +147,7 @@ export const sortErasByLatest = (eras = [], eraMaxYearMap) => {
   });
 };
 
-// Parse standard, conference_final, and split_leagues outcomes uniformly
+// Parse standard and conference_final outcomes uniformly
 export const parseEditionOutcomes = (edition) => {
   if (!edition) {
     return {

@@ -234,9 +234,7 @@ export default function Explore() {
             const logoUrl = edition.leagueImageUrl || tour?.imageUrl;
             const posterIdx = hashTitle(tour?.name || edition.name);
             const seasonLabel = edition.season || edition.year;
-            const winnerSummary = winSlots
-              .map((s) => (s.branch && edition.editionFormat === "split_leagues" ? `${s.branch}: ${s.team.name}` : s.team.name))
-              .join(" · ");
+            const winnerSummary = winSlots.map((s) => s.team.name).join(" · ");
             const titleText = `${seasonLabel} ${tour?.name || edition.name}${
               winnerSummary ? ` · ${winnerSummary}` : ""
             }`;

@@ -10,19 +10,13 @@ import Picklist from "../Picklist";
 import { Layers, Search, CheckSquare, Square, RotateCcw, Sparkles } from "lucide-react";
 
 /**
- * Encodes an edition assignment role + optional conference/split branch into one stable string key.
- * Keys: "" (none) | "participant" | "winner" | "runnerUp" | "winner::<branch>" | "runnerUp::<branch>" | "branchWinner::<branch>"
+ * Encodes an edition assignment role + optional conference branch into one stable string key.
+ * Keys: "" (none) | "participant" | "winner" | "runnerUp" | "winner::<branch>" | "branchWinner::<branch>"
  */
 const encodeSlotValue = (slot, edition) => {
   if (!slot) return "";
   const fmt = edition?.editionFormat || "standard";
   const branch = slot.branch ? String(slot.branch).trim() : "";
-
-  if (fmt === "split_leagues") {
-    if (slot.branchPosition === 1 && branch) return `branchWinner::${branch}`;
-    if (slot.position === 1 && branch) return `branchWinner::${branch}`;
-    return "participant";
-  }
 
   if (fmt === "conference_final") {
     if (slot.position === 1 && branch) return `winner::${branch}`;
@@ -46,15 +40,6 @@ const getRoleOptionsForEdition = (edition) => {
   const branches = Array.isArray(edition?.branches) ? edition.branches.filter(Boolean) : [];
   const b1 = branches[0] || "Conference 1";
   const b2 = branches[1] || "Conference 2";
-
-  if (fmt === "split_leagues") {
-    return [
-      { value: "", label: "Not in Edition" },
-      { value: "participant", label: "Participant" },
-      { value: `branchWinner::${b1}`, label: `${b1} Champion` },
-      { value: `branchWinner::${b2}`, label: `${b2} Champion` },
-    ];
-  }
 
   if (fmt === "conference_final") {
     return [
@@ -656,11 +641,6 @@ export default function BulkTeamEditionsModal({
                         <span className="text-xs font-medium text-[var(--text)] truncate">
                           {row.tournament?.name}
                         </span>
-                        {row.edition.editionFormat === "split_leagues" && (
-                          <span className="studio-pill !text-[10px] !py-0">
-                            {(row.edition.branches || []).slice(0, 2).join(" / ") || "Split"}
-                          </span>
-                        )}
                         {row.edition.editionFormat === "conference_final" && (
                           <span className="studio-pill !text-[10px] !py-0">
                             {(row.edition.branches || []).slice(0, 2).join(" / ") || "Conferences"}

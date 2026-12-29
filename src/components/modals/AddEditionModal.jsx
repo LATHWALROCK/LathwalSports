@@ -12,12 +12,11 @@ import { X, Upload, Trash2 } from "lucide-react";
 const FORMAT_OPTIONS = [
   { value: "standard", label: "Standard (1 Winner)" },
   { value: "conference_final", label: "2 Conferences + Final" },
-  { value: "split_leagues", label: "Split Leagues (2 Winners)" },
 ];
 
 /**
  * Edition Studio Modal
- * Supports Standard, 2 Conferences + Final (e.g. NFL AFC/NFC), and Split Leagues (e.g. Pre-merger AFL/NFL).
+ * Supports Standard (1 Winner) and 2 Conferences + Final (e.g. NFL AFC/NFC -> Super Bowl).
  */
 export default function AddEditionModal() {
   const {
@@ -77,7 +76,7 @@ export default function AddEditionModal() {
         const e = editionModal.editingEdition;
         const tourId = e.tournament?._id || e.tournament || "";
         const tourObj = tournaments.find((t) => t._id === tourId) || e.tournament;
-        const fmt = e.editionFormat || "standard";
+        const fmt = e.editionFormat === "conference_final" ? "conference_final" : "standard";
 
         setSport(e.sport?._id || e.sport || "");
         setTournament(tourId);
@@ -390,20 +389,6 @@ export default function AddEditionModal() {
           branch: cleanB2,
           branchPosition: 1,
         });
-      } else if (editionFormat === "split_leagues") {
-        // Pre-merger split leagues: each branch has its own independent league champion
-        appendTeam({
-          teamId: b1WinnerId,
-          position: 1,
-          branch: cleanB1,
-          branchPosition: 1,
-        });
-        appendTeam({
-          teamId: b2WinnerId,
-          position: 1,
-          branch: cleanB2,
-          branchPosition: 1,
-        });
       }
 
       participants.forEach((p) => {
@@ -622,11 +607,11 @@ export default function AddEditionModal() {
               )}
             </div>
 
-            {/* Branch Labels & Presets when Multi-Conference / Split Leagues */}
+            {/* Conference Labels & Presets */}
             {editionFormat !== "standard" && (
               <div className="form-group-card space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="stat-kicker">Conferences / Merged Leagues</span>
+                  <span className="stat-kicker">Conferences</span>
                   {selectedTour?.branchPresets?.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {selectedTour.branchPresets.map((p, idx) => (
@@ -654,14 +639,14 @@ export default function AddEditionModal() {
                   <input
                     type="text"
                     className="form-control !h-9 !text-xs"
-                    placeholder="Side 1 (e.g. AFC or NFL)"
+                    placeholder="Conference 1 (e.g. AFC)"
                     value={branch1Name}
                     onChange={(e) => setBranch1Name(e.target.value)}
                   />
                   <input
                     type="text"
                     className="form-control !h-9 !text-xs"
-                    placeholder="Side 2 (e.g. NFC or AFL)"
+                    placeholder="Conference 2 (e.g. NFC)"
                     value={branch2Name}
                     onChange={(e) => setBranch2Name(e.target.value)}
                   />

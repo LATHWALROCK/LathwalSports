@@ -253,7 +253,7 @@ export default function CreateTournamentModal() {
               />
             </div>
 
-            {/* Two-Conference / Merged History Preset Setup */}
+            {/* Two-Conference Setup */}
             <div className="form-group-card space-y-3">
               <label className="checkbox-label">
                 <input
@@ -261,14 +261,14 @@ export default function CreateTournamentModal() {
                   checked={hasBranches}
                   onChange={(e) => setHasBranches(e.target.checked)}
                 />
-                <span>Has 2 Conferences / Merged League History (e.g. NFL / AFL)</span>
+                <span>Has 2 Conferences (e.g. AFC / NFC)</span>
               </label>
 
               {hasBranches && (
                 <div className="space-y-2.5 pt-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                      Conference / Branch Presets
+                      Conference Presets
                     </span>
                     <button
                       type="button"
@@ -286,7 +286,7 @@ export default function CreateTournamentModal() {
                       <input
                         type="text"
                         className="form-control !h-9 !text-xs"
-                        placeholder="Side 1 (e.g. AFC or AFL)"
+                        placeholder="Conference 1 (e.g. AFC)"
                         value={preset.branch1}
                         onChange={(e) =>
                           setBranchPresets((prev) =>
@@ -300,7 +300,7 @@ export default function CreateTournamentModal() {
                       <input
                         type="text"
                         className="form-control !h-9 !text-xs"
-                        placeholder="Side 2 (e.g. NFC or NFL)"
+                        placeholder="Conference 2 (e.g. NFC)"
                         value={preset.branch2}
                         onChange={(e) =>
                           setBranchPresets((prev) =>

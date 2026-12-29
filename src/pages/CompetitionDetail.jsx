@@ -157,9 +157,7 @@ export default function CompetitionDetail() {
         const entry = tallyMap.get(key);
         updateLeaderboardTeam(entry, repTeam);
         entry.wins.push({
-          year: slot.branch && edition.editionFormat === "split_leagues"
-            ? `${yrLabel} (${slot.branch})`
-            : yrLabel,
+          year: yrLabel,
           editionId: edition._id,
         });
       });
@@ -180,9 +178,7 @@ export default function CompetitionDetail() {
         const entry = tallyMap.get(key);
         updateLeaderboardTeam(entry, repTeam);
         entry.runnerUps.push({
-          year: slot.branch && edition.editionFormat === "split_leagues"
-            ? `${yrLabel} (${slot.branch})`
-            : yrLabel,
+          year: yrLabel,
           editionId: edition._id,
         });
       });
@@ -872,10 +868,8 @@ export default function CompetitionDetail() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {compEditions.map((edition) => {
               const {
-                editionFormat,
                 winners,
                 runnersUp,
-                branchSummaries,
                 otherParticipants,
               } = parseEditionOutcomes(edition);
               const winSlot = winners[0] || null;
@@ -903,11 +897,6 @@ export default function CompetitionDetail() {
                         </span>
                         {edition.shared && (
                           <span className="studio-pill gold !text-[10px] !py-0.5">Shared</span>
-                        )}
-                        {editionFormat === "split_leagues" && (
-                          <span className="studio-pill purple !text-[10px] !py-0.5">
-                            Pre-Merger
-                          </span>
                         )}
                       </div>
                     </div>
@@ -942,94 +931,65 @@ export default function CompetitionDetail() {
                   </div>
 
                   {/* Edition Result Row */}
-                  {editionFormat === "split_leagues" && branchSummaries.length > 0 ? (
+                  <div className="space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-                      {branchSummaries.slice(0, 2).map((br) => {
-                        const bWin = br.winner?.team;
-                        return (
-                          <div key={br.name} className="px-3 py-2.5 min-w-0 space-y-1.5">
-                            <span className="stat-kicker !text-[#fbbf24] block">
-                              {br.name} Champion
-                            </span>
-                            {bWin ? (
-                              <Link
-                                to={`/team/${bWin._id}`}
-                                className="flex items-center gap-2.5 group min-w-0"
-                                title={bWin.name}
-                              >
-                                <Logo url={bWin.imageUrl} label={bWin.name} size="md" />
-                                <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                                  {bWin.name}
-                                </span>
-                              </Link>
-                            ) : (
-                              <span className="text-xs text-[var(--text-muted)]">TBD</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-                        <div className="px-3 py-2.5 min-w-0">
-                          <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                            <span className="stat-kicker !text-[#fbbf24]">Champions</span>
-                            {winSlot?.branch && (
-                              <span className="studio-pill !text-[10px] !py-0">
-                                {winSlot.branch}
-                              </span>
-                            )}
-                          </div>
-                          {winTeam ? (
-                            <Link
-                              to={`/team/${winTeam._id}`}
-                              className="flex items-center gap-2.5 group min-w-0"
-                              title={winTeam.name}
-                            >
-                              <Logo url={winTeam.imageUrl} label={winTeam.name} size="md" />
-                              <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                                {winTeam.name}
-                              </span>
-                            </Link>
-                          ) : (
-                            <span className="text-xs text-[var(--text-muted)]">
-                              {!ruTeam ? "Upcoming / TBD" : "Not awarded"}
+                      <div className="px-3 py-2.5 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                          <span className="stat-kicker !text-[#fbbf24]">Champions</span>
+                          {winSlot?.branch && (
+                            <span className="studio-pill !text-[10px] !py-0">
+                              {winSlot.branch}
                             </span>
                           )}
                         </div>
+                        {winTeam ? (
+                          <Link
+                            to={`/team/${winTeam._id}`}
+                            className="flex items-center gap-2.5 group min-w-0"
+                            title={winTeam.name}
+                          >
+                            <Logo url={winTeam.imageUrl} label={winTeam.name} size="md" />
+                            <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                              {winTeam.name}
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-[var(--text-muted)]">
+                            {!ruTeam ? "Upcoming / TBD" : "Not awarded"}
+                          </span>
+                        )}
+                      </div>
 
-                        <div className="px-3 py-2.5 min-w-0">
-                          <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                            <span
-                              className={`stat-kicker ${edition.shared ? "!text-[#fbbf24]" : ""}`}
-                            >
-                              {edition.shared ? "Joint Champions" : "Runner-up"}
+                      <div className="px-3 py-2.5 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                          <span
+                            className={`stat-kicker ${edition.shared ? "!text-[#fbbf24]" : ""}`}
+                          >
+                            {edition.shared ? "Joint Champions" : "Runner-up"}
+                          </span>
+                          {ruSlot?.branch && (
+                            <span className="studio-pill !text-[10px] !py-0">
+                              {ruSlot.branch}
                             </span>
-                            {ruSlot?.branch && (
-                              <span className="studio-pill !text-[10px] !py-0">
-                                {ruSlot.branch}
-                              </span>
-                            )}
-                          </div>
-                          {ruTeam ? (
-                            <Link
-                              to={`/team/${ruTeam._id}`}
-                              className="flex items-center gap-2.5 group min-w-0"
-                              title={ruTeam.name}
-                            >
-                              <Logo url={ruTeam.imageUrl} label={ruTeam.name} size="md" />
-                              <span className="text-[13px] font-medium text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                                {ruTeam.name}
-                              </span>
-                            </Link>
-                          ) : (
-                            <span className="text-xs text-[var(--text-muted)]">—</span>
                           )}
                         </div>
+                        {ruTeam ? (
+                          <Link
+                            to={`/team/${ruTeam._id}`}
+                            className="flex items-center gap-2.5 group min-w-0"
+                            title={ruTeam.name}
+                          >
+                            <Logo url={ruTeam.imageUrl} label={ruTeam.name} size="md" />
+                            <span className="text-[13px] font-medium text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                              {ruTeam.name}
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-[var(--text-muted)]">—</span>
+                        )}
                       </div>
                     </div>
-                  )}
+                  </div>
 
                   {/* Crest-Only Participants Strip */}
                   {otherParticipants.length > 0 && (

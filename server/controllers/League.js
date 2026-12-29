@@ -2,7 +2,7 @@ const League = require("../models/League");
 const Team = require("../models/Team");
 const cloudinary = require("cloudinary").v2;
 
-const ALLOWED_EDITION_FORMATS = new Set(["standard", "split_leagues", "conference_final"]);
+const ALLOWED_EDITION_FORMATS = new Set(["standard", "conference_final"]);
 
 const normalizeEditionFormat = (raw) => {
   const val = String(raw || "standard").trim();
@@ -56,7 +56,7 @@ const parseTeamsFromBody = (body) => {
 
 // Normalize teams per editionFormat:
 // - standard: strip any stray branch/branchPosition metadata
-// - conference_final & split_leagues: conference/branch runner-ups (branchPosition > 1) become plain participants
+// - conference_final: conference runner-ups (branchPosition > 1) become plain participants
 const sanitizeTeamsForFormat = (teams, editionFormat) => {
   if (!Array.isArray(teams)) return [];
 
@@ -66,15 +66,6 @@ const sanitizeTeamsForFormat = (teams, editionFormat) => {
     if (editionFormat === "standard") {
       if (entry.position === 1 || entry.position === 2) {
         base.position = entry.position;
-      }
-      return base;
-    }
-
-    if (editionFormat === "split_leagues") {
-      if (entry.branch && entry.branchPosition === 1) {
-        base.position = 1;
-        base.branch = entry.branch;
-        base.branchPosition = 1;
       }
       return base;
     }
@@ -431,7 +422,6 @@ exports.bulkUpdateTeamInLeagues = async (req, res) => {
       };
 
       const isConfFinal = league.editionFormat === "conference_final";
-      const isSplit = league.editionFormat === "split_leagues";
 
       if (role === "participant") {
         nextTeams.push({ team: eraId });
@@ -455,7 +445,7 @@ exports.bulkUpdateTeamInLeagues = async (req, res) => {
         }
         nextTeams.push(entry);
       } else if (role === "runnerUp") {
-        if (isConfFinal || isSplit) {
+        if (isConfFinal) {
           continue;
         }
         demoteOverallPosition(2);
@@ -463,11 +453,9 @@ exports.bulkUpdateTeamInLeagues = async (req, res) => {
       } else if (role === "branchWinner") {
         const targetBranch = cleanBranch || league.branches?.[0] || "";
         if (!targetBranch) continue;
-        demoteBranchWinner(targetBranch, isSplit || isConfFinal);
+        demoteBranchWinner(targetBranch, isConfFinal);
         const entry = { team: eraId, branch: targetBranch, branchPosition: 1 };
-        if (isSplit) {
-          entry.position = 1;
-        } else if (isConfFinal) {
+        if (isConfFinal) {
           const hasOtherOverallWinner = nextTeams.some(
             (item) => item.position === 1 && item.branch !== targetBranch
           );
