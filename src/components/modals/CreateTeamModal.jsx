@@ -146,8 +146,6 @@ export default function CreateTeamModal() {
     if (!name.trim()) return toast.error("Please enter team name");
     if (!sport) return toast.error("Please select a sport");
     if (!type) return toast.error("Please select a team type");
-    if (!isEditing && !imageFile) return toast.error("Please upload team crest/logo");
-    if (isEditing && !imageFile && !preview) return toast.error("Please upload team crest/logo");
 
     const cleanId = teamIdentifier.trim()
       ? teamIdentifier.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
@@ -180,6 +178,7 @@ export default function CreateTeamModal() {
       }
 
       if (imageFile) formData.append("image", imageFile);
+      else if (isEditing && !preview) formData.append("removeImage", "true");
 
       const endpoint = isEditing ? teamEndpoints.UPDATE_TEAM : teamEndpoints.CREATE_TEAM;
       const res = await apiConnector(isEditing ? "PUT" : "POST", endpoint, formData, {

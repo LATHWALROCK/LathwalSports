@@ -487,7 +487,7 @@ export default function AddEditionModal() {
   const b1WinnerDoc = allAvailableTeams.find((t) => t._id === b1WinnerId);
   const b2WinnerDoc = allAvailableTeams.find((t) => t._id === b2WinnerId);
   const overallWinnerOptions = [
-    { value: "", label: "None / Upcoming Final", sub: "Optional" },
+    { value: "", label: "None / Upcoming Final" },
     ...(b1WinnerDoc
       ? [
           {
@@ -543,7 +543,7 @@ export default function AddEditionModal() {
           }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
-          title="Click or drop custom edition poster (optional)"
+          title="Click or drop custom edition poster"
         >
           <input
             ref={fileInputRef}
@@ -717,7 +717,7 @@ export default function AddEditionModal() {
             {editionFormat === "standard" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="form-group">
-                  <label className="!text-[#fbbf24]">Champions / Winner (Optional)</label>
+                  <label className="!text-[#fbbf24]">Champions / Winner</label>
                   <Picklist
                     variant="modal gold"
                     value={winnerId}
@@ -725,7 +725,7 @@ export default function AddEditionModal() {
                     onChange={handleWinnerChange}
                     placeholder={!tournament ? "Select Competition First" : "None / Upcoming Edition"}
                     options={[
-                      { value: "", label: "None / Upcoming", sub: "Optional" },
+                      { value: "", label: "None / Upcoming" },
                       ...teamOptions,
                     ]}
                     searchable
@@ -734,7 +734,7 @@ export default function AddEditionModal() {
 
                 <div className="form-group">
                   <label className="!text-[#cbd5e1]">
-                    {shared ? "Joint Champion" : "Runner-up (Optional)"}
+                    {shared ? "Joint Champion" : "Runner-up"}
                   </label>
                   <Picklist
                     variant="modal silver"
@@ -743,7 +743,7 @@ export default function AddEditionModal() {
                     onChange={handleRunnerUpChange}
                     placeholder={!tournament ? "Select Competition First" : "None / Not Awarded"}
                     options={[
-                      { value: "", label: "None / Not Awarded", sub: "Optional" },
+                      { value: "", label: "None / Not Awarded" },
                       ...teamOptions,
                     ]}
                     searchable
@@ -767,14 +767,14 @@ export default function AddEditionModal() {
                         onChange={(val) => setExclusiveBranchSlot("b1W", val)}
                         placeholder={!tournament ? "Select Competition" : "Select Winner"}
                         options={[
-                          { value: "", label: "None / TBD", sub: "Optional" },
+                          { value: "", label: "None / TBD" },
                           ...teamOptions,
                         ]}
                         searchable
                       />
                     </div>
                     <div className="form-group">
-                      <label>Runner-up (Optional)</label>
+                      <label>Runner-up</label>
                       <Picklist
                         variant="modal"
                         value={b1RuId}
@@ -782,7 +782,7 @@ export default function AddEditionModal() {
                         onChange={(val) => setExclusiveBranchSlot("b1R", val)}
                         placeholder={!tournament ? "Select Competition" : "None"}
                         options={[
-                          { value: "", label: "None", sub: "Optional" },
+                          { value: "", label: "None" },
                           ...teamOptions,
                         ]}
                         searchable
@@ -804,14 +804,14 @@ export default function AddEditionModal() {
                         onChange={(val) => setExclusiveBranchSlot("b2W", val)}
                         placeholder={!tournament ? "Select Competition" : "Select Winner"}
                         options={[
-                          { value: "", label: "None / TBD", sub: "Optional" },
+                          { value: "", label: "None / TBD" },
                           ...teamOptions,
                         ]}
                         searchable
                       />
                     </div>
                     <div className="form-group">
-                      <label>Runner-up (Optional)</label>
+                      <label>Runner-up</label>
                       <Picklist
                         variant="modal"
                         value={b2RuId}
@@ -819,7 +819,7 @@ export default function AddEditionModal() {
                         onChange={(val) => setExclusiveBranchSlot("b2R", val)}
                         placeholder={!tournament ? "Select Competition" : "None"}
                         options={[
-                          { value: "", label: "None", sub: "Optional" },
+                          { value: "", label: "None" },
                           ...teamOptions,
                         ]}
                         searchable

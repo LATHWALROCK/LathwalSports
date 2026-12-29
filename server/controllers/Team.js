@@ -25,13 +25,6 @@ exports.createTeam = async (req, res) => {
             imageUrl = result.secure_url;
         }
 
-        if (!imageUrl) {
-            return res.status(400).json({
-                success: false,
-                message: "Team logo image is required",
-            });
-        }
-
         // Handle empty strings from FormData
         const cleanName = name && name.trim() ? name.trim() : null;
         const cleanSport = sport && sport.trim() ? sport.trim() : null;
@@ -91,7 +84,7 @@ exports.createTeam = async (req, res) => {
         const team = await Team.create({
             teamIdentifier: cleanIdentifier,
             name: cleanName,
-            imageUrl,
+            imageUrl: imageUrl || "",
             isCurrent: shouldBeCurrent,
             sport: cleanSport,
             type: cleanType,
@@ -327,6 +320,7 @@ exports.updateTeam = async (req, res) => {
             tournaments,
             groupIdentifier,
             groupName,
+            removeImage,
         } = req.body;
         const file = req.files?.image;
 
@@ -428,6 +422,8 @@ exports.updateTeam = async (req, res) => {
             const options = { folder };
             const result = await cloudinary.uploader.upload(file.tempFilePath, options);
             updateSet.imageUrl = result.secure_url;
+        } else if (removeImage === "true" || removeImage === true || req.body.imageUrl === "") {
+            updateSet.imageUrl = "";
         }
 
         const updateQuery = { $set: updateSet };
