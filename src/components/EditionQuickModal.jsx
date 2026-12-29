@@ -137,7 +137,6 @@ export default function EditionQuickModal({ edition, onClose }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
               {branchSummaries.slice(0, 2).map((br) => {
                 const bWin = br.winner?.team;
-                const bRu = br.runnerUp?.team;
                 return (
                   <div key={br.name} className="px-3.5 py-3 min-w-0 space-y-1.5">
                     <span className="stat-kicker !text-[#fbbf24] block">
@@ -157,17 +156,6 @@ export default function EditionQuickModal({ edition, onClose }) {
                       </Link>
                     ) : (
                       <span className="text-xs text-[var(--text-muted)]">TBD</span>
-                    )}
-                    {bRu && (
-                      <Link
-                        to={`/team/${bRu._id}`}
-                        onClick={onClose}
-                        className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] hover:text-white truncate pt-0.5"
-                      >
-                        <span className="font-semibold">RU:</span>
-                        <Logo url={bRu.imageUrl} label={bRu.name} size="xs" />
-                        <span className="truncate">{bRu.name}</span>
-                      </Link>
                     )}
                   </div>
                 );
@@ -230,32 +218,6 @@ export default function EditionQuickModal({ edition, onClose }) {
                   )}
                 </div>
               </div>
-
-              {editionFormat === "conference_final" &&
-                branchSummaries.some((b) => b.runnerUp?.team) && (
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                    {branchSummaries.map((br) =>
-                      br.runnerUp?.team ? (
-                        <Link
-                          key={br.name}
-                          to={`/team/${br.runnerUp.team._id}`}
-                          onClick={onClose}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[var(--surface2)] border border-[var(--border)] hover:border-[var(--border-hover)] text-[var(--text)]"
-                        >
-                          <span className="text-[var(--text-muted)] font-semibold">
-                            {br.name} RU:
-                          </span>
-                          <Logo
-                            url={br.runnerUp.team.imageUrl}
-                            label={br.runnerUp.team.name}
-                            size="xs"
-                          />
-                          <span>{br.runnerUp.team.name}</span>
-                        </Link>
-                      ) : null
-                    )}
-                  </div>
-                )}
             </div>
           )}
 

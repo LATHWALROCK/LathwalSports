@@ -45,9 +45,7 @@ export default function AddEditionModal() {
 
   // Branch / Conference slots
   const [b1WinnerId, setB1WinnerId] = useState("");
-  const [b1RuId, setB1RuId] = useState("");
   const [b2WinnerId, setB2WinnerId] = useState("");
-  const [b2RuId, setB2RuId] = useState("");
   const [overallSide, setOverallSide] = useState(""); // "" | "branch1" | "branch2"
 
   const [participants, setParticipants] = useState([]);
@@ -103,9 +101,7 @@ export default function AddEditionModal() {
           setWinnerId(winTeamId);
           setRunnerUpId(ruTeamId);
           setB1WinnerId("");
-          setB1RuId("");
           setB2WinnerId("");
-          setB2RuId("");
           setOverallSide("");
 
           const otherTeams = list
@@ -118,19 +114,13 @@ export default function AddEditionModal() {
         } else {
           const getId = (entry) => String(entry?.team?._id || entry?.team || "");
           const b1Win = list.find((t) => t.branch === b1 && t.branchPosition === 1);
-          const b1Ru = list.find((t) => t.branch === b1 && t.branchPosition === 2);
           const b2Win = list.find((t) => t.branch === b2 && t.branchPosition === 1);
-          const b2Ru = list.find((t) => t.branch === b2 && t.branchPosition === 2);
 
           const b1WId = getId(b1Win);
-          const b1RId = getId(b1Ru);
           const b2WId = getId(b2Win);
-          const b2RId = getId(b2Ru);
 
           setB1WinnerId(b1WId);
-          setB1RuId(b1RId);
           setB2WinnerId(b2WId);
-          setB2RuId(b2RId);
           setWinnerId("");
           setRunnerUpId("");
 
@@ -144,7 +134,7 @@ export default function AddEditionModal() {
             setOverallSide("");
           }
 
-          const used = new Set([b1WId, b1RId, b2WId, b2RId].filter(Boolean));
+          const used = new Set([b1WId, b2WId].filter(Boolean));
           const otherTeams = list
             .filter((t) => {
               const tid = getId(t);
@@ -167,9 +157,7 @@ export default function AddEditionModal() {
         setWinnerId("");
         setRunnerUpId("");
         setB1WinnerId("");
-        setB1RuId("");
         setB2WinnerId("");
-        setB2RuId("");
         setOverallSide("");
         setParticipants([]);
         setShared(false);
@@ -194,9 +182,7 @@ export default function AddEditionModal() {
         setWinnerId("");
         setRunnerUpId("");
         setB1WinnerId("");
-        setB1RuId("");
         setB2WinnerId("");
-        setB2RuId("");
         setOverallSide("");
         setParticipants([]);
       }
@@ -228,9 +214,7 @@ export default function AddEditionModal() {
       winnerId,
       runnerUpId,
       b1WinnerId,
-      b1RuId,
       b2WinnerId,
-      b2RuId,
       ...participants.map((p) => p.teamId),
     ].forEach((tid) => {
       if (tid && !allAvailableTeams.some((t) => t._id === tid)) {
@@ -246,7 +230,7 @@ export default function AddEditionModal() {
   const usedIds = new Set(
     editionFormat === "standard"
       ? [winnerId, runnerUpId].filter(Boolean)
-      : [b1WinnerId, b1RuId, b2WinnerId, b2RuId].filter(Boolean)
+      : [b1WinnerId, b2WinnerId].filter(Boolean)
   );
   const participantIds = new Set(participants.map((p) => p.teamId));
   const availableParticipantTeams = allAvailableTeams.filter(
@@ -257,9 +241,7 @@ export default function AddEditionModal() {
     setWinnerId("");
     setRunnerUpId("");
     setB1WinnerId("");
-    setB1RuId("");
     setB2WinnerId("");
-    setB2RuId("");
     setOverallSide("");
     setParticipants([]);
   };
@@ -282,9 +264,7 @@ export default function AddEditionModal() {
 
   const setExclusiveBranchSlot = (slotName, id) => {
     if (slotName === "b1W") setB1WinnerId(id);
-    if (slotName === "b1R") setB1RuId(id);
     if (slotName === "b2W") setB2WinnerId(id);
-    if (slotName === "b2R") setB2RuId(id);
 
     if (slotName === "b1W" && !id && overallSide === "branch1") setOverallSide("");
     if (slotName === "b2W" && !id && overallSide === "branch2") setOverallSide("");
@@ -292,9 +272,7 @@ export default function AddEditionModal() {
     if (id) {
       setParticipants((prev) => prev.filter((p) => p.teamId !== id));
       if (slotName !== "b1W" && b1WinnerId === id) setB1WinnerId("");
-      if (slotName !== "b1R" && b1RuId === id) setB1RuId("");
       if (slotName !== "b2W" && b2WinnerId === id) setB2WinnerId("");
-      if (slotName !== "b2R" && b2RuId === id) setB2RuId("");
     }
   };
 
@@ -407,23 +385,13 @@ export default function AddEditionModal() {
           branchPosition: 1,
         });
         appendTeam({
-          teamId: b1RuId,
-          branch: cleanB1,
-          branchPosition: 2,
-        });
-        appendTeam({
           teamId: b2WinnerId,
           position: b2OverallPos,
           branch: cleanB2,
           branchPosition: 1,
         });
-        appendTeam({
-          teamId: b2RuId,
-          branch: cleanB2,
-          branchPosition: 2,
-        });
       } else if (editionFormat === "split_leagues") {
-        // Pre-merger split leagues: each branch has its own independent league champion & runner-up
+        // Pre-merger split leagues: each branch has its own independent league champion
         appendTeam({
           teamId: b1WinnerId,
           position: 1,
@@ -431,22 +399,10 @@ export default function AddEditionModal() {
           branchPosition: 1,
         });
         appendTeam({
-          teamId: b1RuId,
-          position: 2,
-          branch: cleanB1,
-          branchPosition: 2,
-        });
-        appendTeam({
           teamId: b2WinnerId,
           position: 1,
           branch: cleanB2,
           branchPosition: 1,
-        });
-        appendTeam({
-          teamId: b2RuId,
-          position: 2,
-          branch: cleanB2,
-          branchPosition: 2,
         });
       }
 
@@ -773,21 +729,6 @@ export default function AddEditionModal() {
                         searchable
                       />
                     </div>
-                    <div className="form-group">
-                      <label>Runner-up</label>
-                      <Picklist
-                        variant="modal"
-                        value={b1RuId}
-                        disabled={!tournament}
-                        onChange={(val) => setExclusiveBranchSlot("b1R", val)}
-                        placeholder={!tournament ? "Select Competition" : "None"}
-                        options={[
-                          { value: "", label: "None" },
-                          ...teamOptions,
-                        ]}
-                        searchable
-                      />
-                    </div>
                   </div>
 
                   {/* Side 2 */}
@@ -805,21 +746,6 @@ export default function AddEditionModal() {
                         placeholder={!tournament ? "Select Competition" : "Select Winner"}
                         options={[
                           { value: "", label: "None / TBD" },
-                          ...teamOptions,
-                        ]}
-                        searchable
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Runner-up</label>
-                      <Picklist
-                        variant="modal"
-                        value={b2RuId}
-                        disabled={!tournament}
-                        onChange={(val) => setExclusiveBranchSlot("b2R", val)}
-                        placeholder={!tournament ? "Select Competition" : "None"}
-                        options={[
-                          { value: "", label: "None" },
                           ...teamOptions,
                         ]}
                         searchable
