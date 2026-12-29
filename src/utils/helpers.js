@@ -213,3 +213,64 @@ export const parseEditionOutcomes = (edition) => {
     otherParticipants,
   };
 };
+
+// Format an era's active years, splitting into separate ranges whenever a competition edition was missed
+export const formatEraYears = (era, eraEditions = [], allLeagues = []) => {
+  const uniqueYears = [...new Set(
+    (eraEditions || []).map((l) => extractEditionYear(l)).filter((y) => y > 0)
+  )].sort((a, b) => a - b);
+
+  if (uniqueYears.length === 0) {
+    return era?.isCurrent ? "Current Version" : "Historical Version";
+  }
+
+  const tourIds = new Set(
+    (eraEditions || [])
+      .map((l) => String(l.tournament?._id || l.tournament || ""))
+      .filter(Boolean)
+  );
+  if (era?.tournament) tourIds.add(String(era.tournament?._id || era.tournament));
+  if (Array.isArray(era?.tournaments)) {
+    era.tournaments.forEach((t) => {
+      const tid = String(t?._id || t || "");
+      if (tid) tourIds.add(tid);
+    });
+  }
+
+  const heldEditionYears = [...new Set(
+    (allLeagues || [])
+      .filter((l) => {
+        const tid = String(l.tournament?._id || l.tournament || "");
+        return tourIds.has(tid) && Array.isArray(l.teams) && l.teams.length > 0;
+      })
+      .map((l) => extractEditionYear(l))
+      .filter((y) => y > 0)
+  )].sort((a, b) => a - b);
+
+  const hasMissedEditionBetween = (prevY, currY) =>
+    heldEditionYears.some((edY) => edY > prevY && edY < currY);
+
+  const ranges = [];
+  let start = uniqueYears[0];
+  let end = uniqueYears[0];
+
+  for (let i = 1; i < uniqueYears.length; i++) {
+    const curr = uniqueYears[i];
+    if (hasMissedEditionBetween(end, curr)) {
+      ranges.push({ start, end });
+      start = curr;
+    }
+    end = curr;
+  }
+  ranges.push({ start, end });
+
+  return ranges
+    .map((r, idx) => {
+      const isLast = idx === ranges.length - 1;
+      if (isLast && era?.isCurrent) {
+        return `${r.start} – Present`;
+      }
+      return r.start === r.end ? `${r.start}` : `${r.start} – ${r.end}`;
+    })
+    .join(", ");
+};

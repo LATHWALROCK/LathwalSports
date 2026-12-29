@@ -9,6 +9,7 @@ import {
   extractEditionYear,
   buildEraMaxYearMap,
   sortErasByLatest,
+  formatEraYears,
 } from "../utils/helpers";
 
 export default function TeamDetail() {
@@ -68,15 +69,7 @@ export default function TeamDetail() {
 
       const minYear = years[0] || null;
       const maxYear = years[years.length - 1] || null;
-
-      let eraDisplay = "";
-      if (years.length > 0) {
-        if (era.isCurrent) eraDisplay = `${minYear} – Present`;
-        else if (minYear === maxYear) eraDisplay = `${minYear}`;
-        else eraDisplay = `${minYear} – ${maxYear}`;
-      } else {
-        eraDisplay = era.isCurrent ? "Current Version" : "Historical Version";
-      }
+      const eraDisplay = formatEraYears(era, eraEditions, leagues);
 
       return {
         ...era,
