@@ -10,11 +10,11 @@ import Picklist from "../components/Picklist";
 import Skeleton from "../components/Skeleton";
 import { Plus, Edit2, Trash2, Trophy, Crown, ArrowLeft, ChevronDown, Users, X } from "lucide-react";
 import {
-  formatLocation,
   extractEditionYear,
   buildEraMaxYearMap,
   getEraRecencyScore,
   sortErasByLatest,
+  parseEditionOutcomes,
 } from "../utils/helpers";
 
 export default function CompetitionDetail() {
@@ -133,36 +133,75 @@ export default function CompetitionDetail() {
     };
 
     compEditions.forEach((edition) => {
-      const winPos = edition.teams?.find((t) => t.position === 1);
-      const ruPos = edition.teams?.find((t) => t.position === 2);
       const yrLabel = edition.season || edition.year;
+      const winSlots = (edition.teams || []).filter(
+        (t) => t.position === 1 || (edition.shared && t.position === 2)
+      );
+      const ruSlots = edition.shared
+        ? []
+        : (edition.teams || []).filter((t) => t.position === 2);
 
-      if (winPos) {
-        const winTeam = resolveTeam(winPos.team);
-        if (winTeam) {
-          const canonical = getCanonicalTeam(winTeam);
-          const key = canonical?.canonicalKey || String(winTeam.teamIdentifier || winTeam._id);
-          const repTeam = canonical?.primary || winTeam;
-          if (!tallyMap.has(key)) tallyMap.set(key, { team: repTeam, wins: [], runnerUps: [] });
+      const seenWinKeys = new Set();
+      winSlots.forEach((slot) => {
+        const winTeam = resolveTeam(slot.team);
+        if (!winTeam) return;
+        const canonical = getCanonicalTeam(winTeam);
+        const key = canonical?.canonicalKey || String(winTeam.teamIdentifier || winTeam._id);
+        if (seenWinKeys.has(key)) return;
+        seenWinKeys.add(key);
+
+        const repTeam = canonical?.primary || winTeam;
+        if (!tallyMap.has(key)) {
+          tallyMap.set(key, { team: repTeam, wins: [], runnerUps: [], confWins: 0 });
+        }
+        const entry = tallyMap.get(key);
+        updateLeaderboardTeam(entry, repTeam);
+        entry.wins.push({
+          year: slot.branch && edition.editionFormat === "split_leagues"
+            ? `${yrLabel} (${slot.branch})`
+            : yrLabel,
+          editionId: edition._id,
+        });
+      });
+
+      const seenRuKeys = new Set();
+      ruSlots.forEach((slot) => {
+        const ruTeam = resolveTeam(slot.team);
+        if (!ruTeam) return;
+        const canonical = getCanonicalTeam(ruTeam);
+        const key = canonical?.canonicalKey || String(ruTeam.teamIdentifier || ruTeam._id);
+        if (seenRuKeys.has(key)) return;
+        seenRuKeys.add(key);
+
+        const repTeam = canonical?.primary || ruTeam;
+        if (!tallyMap.has(key)) {
+          tallyMap.set(key, { team: repTeam, wins: [], runnerUps: [], confWins: 0 });
+        }
+        const entry = tallyMap.get(key);
+        updateLeaderboardTeam(entry, repTeam);
+        entry.runnerUps.push({
+          year: slot.branch && edition.editionFormat === "split_leagues"
+            ? `${yrLabel} (${slot.branch})`
+            : yrLabel,
+          editionId: edition._id,
+        });
+      });
+
+      (edition.teams || []).forEach((slot) => {
+        if (slot.branchPosition === 1) {
+          const bTeam = resolveTeam(slot.team);
+          if (!bTeam) return;
+          const canonical = getCanonicalTeam(bTeam);
+          const key = canonical?.canonicalKey || String(bTeam.teamIdentifier || bTeam._id);
+          const repTeam = canonical?.primary || bTeam;
+          if (!tallyMap.has(key)) {
+            tallyMap.set(key, { team: repTeam, wins: [], runnerUps: [], confWins: 0 });
+          }
           const entry = tallyMap.get(key);
           updateLeaderboardTeam(entry, repTeam);
-          entry.wins.push({ year: yrLabel, editionId: edition._id });
+          entry.confWins += 1;
         }
-      }
-
-      if (ruPos) {
-        const ruTeam = resolveTeam(ruPos.team);
-        if (ruTeam) {
-          const canonical = getCanonicalTeam(ruTeam);
-          const key = canonical?.canonicalKey || String(ruTeam.teamIdentifier || ruTeam._id);
-          const repTeam = canonical?.primary || ruTeam;
-          if (!tallyMap.has(key)) tallyMap.set(key, { team: repTeam, wins: [], runnerUps: [] });
-          const entry = tallyMap.get(key);
-          updateLeaderboardTeam(entry, repTeam);
-          if (edition.shared) entry.wins.push({ year: yrLabel, editionId: edition._id });
-          else entry.runnerUps.push({ year: yrLabel, editionId: edition._id });
-        }
-      }
+      });
     });
 
     return Array.from(tallyMap.values()).sort((a, b) => {
@@ -562,7 +601,6 @@ export default function CompetitionDetail() {
                       const isTop1 = idx === 0 && item.wins.length > 0;
                       const isTop2 = idx === 1 && item.wins.length > 0;
                       const isTop3 = idx === 2 && item.wins.length > 0;
-                      const location = formatLocation(item.team.city, item.team.country);
 
                       return (
                         <div
@@ -582,11 +620,6 @@ export default function CompetitionDetail() {
                                 <span className="block text-sm font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
                                   {item.team.name}
                                 </span>
-                                {location && (
-                                  <span className="block text-[11px] text-[var(--text-muted)] truncate">
-                                    {location}
-                                  </span>
-                                )}
                               </div>
                             </Link>
 
@@ -640,7 +673,6 @@ export default function CompetitionDetail() {
                           const isTop1 = idx === 0 && item.wins.length > 0;
                           const isTop2 = idx === 1 && item.wins.length > 0;
                           const isTop3 = idx === 2 && item.wins.length > 0;
-                          const location = formatLocation(item.team.city, item.team.country);
 
                           return (
                             <tr key={item.team._id || idx} className={isTop1 ? "row-leader" : ""}>
@@ -657,11 +689,6 @@ export default function CompetitionDetail() {
                                     <span className="block font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
                                       {item.team.name}
                                     </span>
-                                    {location && (
-                                      <span className="block text-xs text-[var(--text-muted)] truncate">
-                                        {location}
-                                      </span>
-                                    )}
                                   </div>
                                 </Link>
                               </td>
@@ -844,21 +871,17 @@ export default function CompetitionDetail() {
         {compEditions.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {compEditions.map((edition) => {
-              const winTeam = edition.teams?.find((t) => t.position === 1)?.team;
-              const ruTeam = edition.teams?.find((t) => t.position === 2)?.team;
-              const otherParticipants = (edition.teams || [])
-                .filter(
-                  (t) =>
-                    t.position !== 1 &&
-                    t.position !== 2 &&
-                    (t.team?._id || t.team) !== (winTeam?._id || winTeam) &&
-                    (t.team?._id || t.team) !== (ruTeam?._id || ruTeam)
-                )
-                .sort((a, b) =>
-                  String(a.team?.name || "").localeCompare(String(b.team?.name || ""), undefined, {
-                    sensitivity: "base",
-                  })
-                );
+              const {
+                editionFormat,
+                winners,
+                runnersUp,
+                branchSummaries,
+                otherParticipants,
+              } = parseEditionOutcomes(edition);
+              const winSlot = winners[0] || null;
+              const ruSlot = runnersUp[0] || winners[1] || null;
+              const winTeam = winSlot?.team;
+              const ruTeam = ruSlot?.team;
               const totalTeams = (edition.teams || []).length;
 
               return (
@@ -874,12 +897,17 @@ export default function CompetitionDetail() {
                         label={edition.name}
                         size="md"
                       />
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="text-base font-bold text-[var(--text)] tabular-nums">
                           {edition.season || edition.year}
                         </span>
                         {edition.shared && (
                           <span className="studio-pill gold !text-[10px] !py-0.5">Shared</span>
+                        )}
+                        {editionFormat === "split_leagues" && (
+                          <span className="studio-pill purple !text-[10px] !py-0.5">
+                            Pre-Merger
+                          </span>
                         )}
                       </div>
                     </div>
@@ -913,52 +941,132 @@ export default function CompetitionDetail() {
                     </div>
                   </div>
 
-                  {/* Unified Split Podium Row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-                    <div className="px-3 py-2.5 min-w-0">
-                      <span className="stat-kicker !text-[#fbbf24] block mb-1.5">Champions</span>
-                      {winTeam ? (
-                        <Link
-                          to={`/team/${winTeam._id}`}
-                          className="flex items-center gap-2.5 group min-w-0"
-                          title={winTeam.name}
-                        >
-                          <Logo url={winTeam.imageUrl} label={winTeam.name} size="md" />
-                          <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                            {winTeam.name}
-                          </span>
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">
-                          {!ruTeam ? "Upcoming / TBD" : "Not awarded"}
-                        </span>
-                      )}
+                  {/* Edition Result Row */}
+                  {editionFormat === "split_leagues" && branchSummaries.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
+                      {branchSummaries.slice(0, 2).map((br) => {
+                        const bWin = br.winner?.team;
+                        const bRu = br.runnerUp?.team;
+                        return (
+                          <div key={br.name} className="px-3 py-2.5 min-w-0 space-y-1.5">
+                            <span className="stat-kicker !text-[#fbbf24] block">
+                              {br.name} Champion
+                            </span>
+                            {bWin ? (
+                              <Link
+                                to={`/team/${bWin._id}`}
+                                className="flex items-center gap-2.5 group min-w-0"
+                                title={bWin.name}
+                              >
+                                <Logo url={bWin.imageUrl} label={bWin.name} size="md" />
+                                <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                                  {bWin.name}
+                                </span>
+                              </Link>
+                            ) : (
+                              <span className="text-xs text-[var(--text-muted)]">TBD</span>
+                            )}
+                            {bRu && (
+                              <Link
+                                to={`/team/${bRu._id}`}
+                                className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] hover:text-white truncate pt-0.5"
+                              >
+                                <span className="font-semibold">RU:</span>
+                                <Logo url={bRu.imageUrl} label={bRu.name} size="xs" />
+                                <span className="truncate">{bRu.name}</span>
+                              </Link>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
+                        <div className="px-3 py-2.5 min-w-0">
+                          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                            <span className="stat-kicker !text-[#fbbf24]">Champions</span>
+                            {winSlot?.branch && (
+                              <span className="studio-pill !text-[10px] !py-0">
+                                {winSlot.branch}
+                              </span>
+                            )}
+                          </div>
+                          {winTeam ? (
+                            <Link
+                              to={`/team/${winTeam._id}`}
+                              className="flex items-center gap-2.5 group min-w-0"
+                              title={winTeam.name}
+                            >
+                              <Logo url={winTeam.imageUrl} label={winTeam.name} size="md" />
+                              <span className="text-[13px] font-semibold text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                                {winTeam.name}
+                              </span>
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-[var(--text-muted)]">
+                              {!ruTeam ? "Upcoming / TBD" : "Not awarded"}
+                            </span>
+                          )}
+                        </div>
 
-                    <div className="px-3 py-2.5 min-w-0">
-                      <span
-                        className={`stat-kicker block mb-1.5 ${
-                          edition.shared ? "!text-[#fbbf24]" : ""
-                        }`}
-                      >
-                        {edition.shared ? "Joint Champions" : "Runner-up"}
-                      </span>
-                      {ruTeam ? (
-                        <Link
-                          to={`/team/${ruTeam._id}`}
-                          className="flex items-center gap-2.5 group min-w-0"
-                          title={ruTeam.name}
-                        >
-                          <Logo url={ruTeam.imageUrl} label={ruTeam.name} size="md" />
-                          <span className="text-[13px] font-medium text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
-                            {ruTeam.name}
-                          </span>
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">—</span>
-                      )}
+                        <div className="px-3 py-2.5 min-w-0">
+                          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                            <span
+                              className={`stat-kicker ${edition.shared ? "!text-[#fbbf24]" : ""}`}
+                            >
+                              {edition.shared ? "Joint Champions" : "Runner-up"}
+                            </span>
+                            {ruSlot?.branch && (
+                              <span className="studio-pill !text-[10px] !py-0">
+                                {ruSlot.branch}
+                              </span>
+                            )}
+                          </div>
+                          {ruTeam ? (
+                            <Link
+                              to={`/team/${ruTeam._id}`}
+                              className="flex items-center gap-2.5 group min-w-0"
+                              title={ruTeam.name}
+                            >
+                              <Logo url={ruTeam.imageUrl} label={ruTeam.name} size="md" />
+                              <span className="text-[13px] font-medium text-[var(--text)] group-hover:text-[#c4b5fd] truncate">
+                                {ruTeam.name}
+                              </span>
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-[var(--text-muted)]">—</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Conference Finalists / Runner-ups when conference_final */}
+                      {editionFormat === "conference_final" &&
+                        branchSummaries.some((b) => b.runnerUp?.team) && (
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)] px-1">
+                            {branchSummaries.map((br) =>
+                              br.runnerUp?.team ? (
+                                <Link
+                                  key={br.name}
+                                  to={`/team/${br.runnerUp.team._id}`}
+                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[var(--surface2)] border border-[var(--border)] hover:border-[var(--border-hover)] text-[var(--text)]"
+                                >
+                                  <span className="text-[var(--text-muted)] font-semibold">
+                                    {br.name} RU:
+                                  </span>
+                                  <Logo
+                                    url={br.runnerUp.team.imageUrl}
+                                    label={br.runnerUp.team.name}
+                                    size="xs"
+                                  />
+                                  <span>{br.runnerUp.team.name}</span>
+                                </Link>
+                              ) : null
+                            )}
+                          </div>
+                        )}
                     </div>
-                  </div>
+                  )}
 
                   {/* Crest-Only Participants Strip */}
                   {otherParticipants.length > 0 && (
@@ -1048,9 +1156,7 @@ export default function CompetitionDetail() {
                     options={existingEligibleTeams.map((tm) => ({
                       value: tm._id,
                       label: tm.name,
-                      sub: !tm.isCurrent
-                        ? "Past Era"
-                        : formatLocation(tm.city, tm.country) || "",
+                      sub: !tm.isCurrent ? "Past Era" : "",
                       logo: tm.imageUrl,
                     }))}
                     searchable

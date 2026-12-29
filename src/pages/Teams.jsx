@@ -258,11 +258,9 @@ export default function Teams() {
 
         if (q) {
           const matchName = t.name?.toLowerCase().includes(q);
-          const matchCity = t.city?.toLowerCase().includes(q);
-          const matchCountry = t.country?.toLowerCase().includes(q);
           const matchGroup = getGroupLabel(t).toLowerCase().includes(q);
           const matchIdent = t.teamIdentifier?.toLowerCase().includes(q);
-          if (!matchName && !matchCity && !matchCountry && !matchGroup && !matchIdent) {
+          if (!matchName && !matchGroup && !matchIdent) {
             return false;
           }
         }
@@ -449,7 +447,7 @@ export default function Teams() {
                 <input
                   id="teams-search"
                   type="search"
-                  placeholder="Name, city, country…"
+                  placeholder="Search team or group…"
                   value={teamQuery}
                   onChange={(e) => setTeamQuery(e.target.value)}
                   className="form-control !pl-9 !min-h-[40px]"

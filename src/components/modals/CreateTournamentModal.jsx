@@ -6,7 +6,7 @@ import { tournamentEndpoints } from "../../services/apis";
 import { fileToDataUrl } from "../../utils/helpers";
 import { useOverlayClose, useEscapeClose } from "../../hooks/useOverlayClose";
 import Picklist from "../Picklist";
-import { Upload, Trash2 } from "lucide-react";
+import { Upload, Trash2, Plus } from "lucide-react";
 
 /**
  * Competition Studio Modal (MD GameModal blurred stage + interactive square cover dropzone)
@@ -18,6 +18,8 @@ export default function CreateTournamentModal() {
   const [name, setName] = useState("");
   const [sport, setSport] = useState("");
   const [type, setType] = useState("");
+  const [hasBranches, setHasBranches] = useState(false);
+  const [branchPresets, setBranchPresets] = useState([{ branch1: "AFC", branch2: "NFC" }]);
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [dragOver, setDragOver] = useState(false);
@@ -34,12 +36,25 @@ export default function CreateTournamentModal() {
         setName(tour.name || "");
         setSport(tour.sport?._id || tour.sport || tournamentModal.sportId || "");
         setType(tour.type || "");
+        setHasBranches(Boolean(tour.hasBranches));
+        if (Array.isArray(tour.branchPresets) && tour.branchPresets.length > 0) {
+          setBranchPresets(
+            tour.branchPresets.map((p) => ({
+              branch1: p.branches?.[0] || "",
+              branch2: p.branches?.[1] || "",
+            }))
+          );
+        } else {
+          setBranchPresets([{ branch1: "AFC", branch2: "NFC" }]);
+        }
         setPreview(tour.imageUrl || null);
         setImageFile(null);
       } else {
         setName("");
         setSport(tournamentModal.sportId || "");
         setType("");
+        setHasBranches(false);
+        setBranchPresets([{ branch1: "AFC", branch2: "NFC" }]);
         setImageFile(null);
         setPreview(null);
       }
@@ -82,6 +97,25 @@ export default function CreateTournamentModal() {
       formData.append("name", name.trim());
       formData.append("sport", sport);
       formData.append("type", type === "League" ? "League" : "International");
+      formData.append("hasBranches", String(hasBranches));
+      if (hasBranches) {
+        const cleanPresets = branchPresets
+          .map((p) => {
+            const b1 = String(p.branch1 || "").trim();
+            const b2 = String(p.branch2 || "").trim();
+            if (!b1 || !b2) return null;
+            return { label: `${b1} / ${b2}`, branches: [b1, b2] };
+          })
+          .filter(Boolean);
+        if (cleanPresets.length === 0) {
+          setSubmitting(false);
+          toast.dismiss(toastId);
+          return toast.error("Please fill in both conference/branch names");
+        }
+        formData.append("branchPresets", JSON.stringify(cleanPresets));
+      } else {
+        formData.append("branchPresets", JSON.stringify([]));
+      }
       if (imageFile) formData.append("image", imageFile);
 
       const endpoint = isEditing
@@ -217,6 +251,81 @@ export default function CreateTournamentModal() {
                   { value: "League", label: "Club / Franchise League" },
                 ]}
               />
+            </div>
+
+            {/* Two-Conference / Merged History Preset Setup */}
+            <div className="form-group-card space-y-3">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={hasBranches}
+                  onChange={(e) => setHasBranches(e.target.checked)}
+                />
+                <span>Has 2 Conferences / Merged League History (e.g. NFL / AFL)</span>
+              </label>
+
+              {hasBranches && (
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      Conference / Branch Presets
+                    </span>
+                    <button
+                      type="button"
+                      className="text-[11px] font-semibold text-[#c4b5fd] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                      onClick={() =>
+                        setBranchPresets((prev) => [...prev, { branch1: "", branch2: "" }])
+                      }
+                    >
+                      <Plus size={12} /> Add Preset
+                    </button>
+                  </div>
+
+                  {branchPresets.map((preset, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        className="form-control !h-9 !text-xs"
+                        placeholder="Side 1 (e.g. AFC or AFL)"
+                        value={preset.branch1}
+                        onChange={(e) =>
+                          setBranchPresets((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, branch1: e.target.value } : item
+                            )
+                          )
+                        }
+                      />
+                      <span className="text-xs text-[var(--text-muted)] font-semibold">/</span>
+                      <input
+                        type="text"
+                        className="form-control !h-9 !text-xs"
+                        placeholder="Side 2 (e.g. NFC or NFL)"
+                        value={preset.branch2}
+                        onChange={(e) =>
+                          setBranchPresets((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, branch2: e.target.value } : item
+                            )
+                          )
+                        }
+                      />
+                      {branchPresets.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn-icon !w-8 !h-8 shrink-0"
+                          title="Remove preset"
+                          onClick={() =>
+                            setBranchPresets((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

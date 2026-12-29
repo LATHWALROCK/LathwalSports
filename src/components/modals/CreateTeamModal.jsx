@@ -21,8 +21,6 @@ export default function CreateTeamModal() {
   const [isCurrent, setIsCurrent] = useState(true);
   const [sport, setSport] = useState("");
   const [type, setType] = useState("");
-  const [country, setCountry] = useState("");
-  const [city, setCity] = useState("");
   const [selectedTournaments, setSelectedTournaments] = useState([]);
   const [groupIdentifier, setGroupIdentifier] = useState("");
   const [groupName, setGroupName] = useState("");
@@ -70,8 +68,6 @@ export default function CreateTeamModal() {
         setTeamIdentifier(t.teamIdentifier || "");
         setSport(t.sport?._id || t.sport || "");
         setType(t.type || "National");
-        setCountry(t.country || "");
-        setCity(t.city || "");
 
         const tourIds = [];
         if (Array.isArray(t.tournaments)) {
@@ -107,8 +103,6 @@ export default function CreateTeamModal() {
         setGroupIdentifier(teamModal.groupIdentifier || "");
         setGroupName(teamModal.groupName || "");
         setShowGroupSection(Boolean(teamModal.groupIdentifier || teamModal.groupName));
-        setCountry(teamModal.country || "");
-        setCity(teamModal.city || "");
         setImageFile(null);
         setPreview(null);
         setIsCurrent(teamModal.isCurrent !== undefined ? teamModal.isCurrent : true);
@@ -122,8 +116,6 @@ export default function CreateTeamModal() {
     teamModal.teamIdentifier,
     teamModal.name,
     teamModal.type,
-    teamModal.country,
-    teamModal.city,
     teamModal.groupIdentifier,
     teamModal.groupName,
     teamModal.isCurrent,
@@ -172,8 +164,6 @@ export default function CreateTeamModal() {
       formData.append("isCurrent", String(isCurrent));
       formData.append("sport", sport);
       formData.append("type", type);
-      if (country) formData.append("country", country.trim());
-      if (city) formData.append("city", city.trim());
 
       formData.append("tournaments", JSON.stringify(selectedTournaments));
       formData.append("tournament", selectedTournaments[0] || "");
@@ -394,34 +384,17 @@ export default function CreateTeamModal() {
               </div>
             </div>
 
-            {/* Row 3: Location & Current Active Version */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-              <div className="form-group">
-                <label>
-                  {type === "League" ? "City" : type === "National" ? "Country" : "City / Country"}
-                </label>
+            {/* Row 3: Era Status */}
+            <div className="form-group">
+              <label>Era Status</label>
+              <label className="checkbox-label h-10 px-3 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)]">
                 <input
-                  className="form-control"
-                  type="text"
-                  placeholder={type === "League" ? "e.g. Madrid, Mumbai" : "e.g. India, Spain"}
-                  value={type === "League" ? city : country}
-                  onChange={(e) =>
-                    type === "League" ? setCity(e.target.value) : setCountry(e.target.value)
-                  }
+                  type="checkbox"
+                  checked={isCurrent}
+                  onChange={(e) => setIsCurrent(e.target.checked)}
                 />
-              </div>
-
-              <div className="form-group">
-                <label>Era Status</label>
-                <label className="checkbox-label h-10 px-3 rounded-[var(--radius)] bg-[var(--surface2)] border border-[var(--border)]">
-                  <input
-                    type="checkbox"
-                    checked={isCurrent}
-                    onChange={(e) => setIsCurrent(e.target.checked)}
-                  />
-                  <span>Current Active Version</span>
-                </label>
-              </div>
+                <span>Current Active Version</span>
+              </label>
             </div>
 
             {/* Row 4: Associated Competitions */}

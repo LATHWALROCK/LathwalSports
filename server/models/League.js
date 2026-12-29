@@ -5,6 +5,15 @@ const teamSchema = new mongoose.Schema({
         type: Number,
         required: false,
     },
+    branch: {
+        type: String,
+        required: false,
+        trim: true,
+    },
+    branchPosition: {
+        type: Number,
+        required: false,
+    },
     team: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "team",
@@ -46,6 +55,17 @@ const leagueSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+        editionFormat: {
+            type: String,
+            enum: ["standard", "split_leagues", "conference_final"],
+            default: "standard",
+        },
+        branches: [
+            {
+                type: String,
+                trim: true,
+            },
+        ],
         teams: [teamSchema],
     },
     { timestamps: true }

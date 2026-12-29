@@ -8,8 +8,6 @@ exports.createTeam = async (req, res) => {
             name,
             teamIdentifier,
             isCurrent,
-            city,
-            country,
             sport,
             type,
             tournament,
@@ -38,8 +36,6 @@ exports.createTeam = async (req, res) => {
         const cleanName = name && name.trim() ? name.trim() : null;
         const cleanSport = sport && sport.trim() ? sport.trim() : null;
         const cleanType = type && type.trim() ? type.trim() : "National";
-        const cleanCity = city && city.trim() ? city.trim() : null;
-        const cleanCountry = country && country.trim() ? country.trim() : null;
         const cleanTournament = tournament && tournament.trim() ? tournament.trim() : null;
 
         // Clean tournaments array
@@ -97,8 +93,6 @@ exports.createTeam = async (req, res) => {
             name: cleanName,
             imageUrl,
             isCurrent: shouldBeCurrent,
-            city: cleanCity || undefined,
-            country: cleanCountry || undefined,
             sport: cleanSport,
             type: cleanType,
             tournament: cleanTournament || (cleanTournaments.length > 0 ? cleanTournaments[0] : undefined),
@@ -327,8 +321,6 @@ exports.updateTeam = async (req, res) => {
             name,
             teamIdentifier,
             isCurrent,
-            city,
-            country,
             sport,
             type,
             tournament,
@@ -355,19 +347,6 @@ exports.updateTeam = async (req, res) => {
             type: cleanType,
         };
         const updateUnset = {};
-
-        // City & Country
-        if (city && city.trim()) {
-            updateSet.city = city.trim();
-        } else if (city !== undefined) {
-            updateUnset.city = 1;
-        }
-
-        if (country && country.trim()) {
-            updateSet.country = country.trim();
-        } else if (country !== undefined) {
-            updateUnset.country = 1;
-        }
 
         // Handle tournaments array
         if (tournaments !== undefined) {
@@ -522,68 +501,6 @@ exports.getTeamById = async (req, res) => {
             success: true,
             data: team,
             message: "Team data fetched successfully",
-        });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({
-            success: false,
-            error: err.message,
-            message: "Server error",
-        });
-    }
-};
-
-exports.getTeamsByCityAndSport = async (req, res) => {
-    try {
-        const { city, sport } = req.query;
-        if (!city || !sport) {
-            return res.status(400).json({
-                success: false,
-                message: "City and sport are required",
-            });
-        }
-
-        const teams = await Team.find({ city, sport, type: "League" })
-            .populate("sport")
-            .populate("tournament")
-            .populate("tournaments")
-            .sort({ name: 1 });
-
-        res.status(200).json({
-            success: true,
-            data: teams,
-            message: "Teams fetched successfully",
-        });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({
-            success: false,
-            error: err.message,
-            message: "Server error",
-        });
-    }
-};
-
-exports.getTeamsByCountryAndSport = async (req, res) => {
-    try {
-        const { country, sport } = req.query;
-        if (!country || !sport) {
-            return res.status(400).json({
-                success: false,
-                message: "Country and sport are required",
-            });
-        }
-
-        const teams = await Team.find({ country, sport, type: "National" })
-            .populate("sport")
-            .populate("tournament")
-            .populate("tournaments")
-            .sort({ name: 1 });
-
-        res.status(200).json({
-            success: true,
-            data: teams,
-            message: "Teams fetched successfully",
         });
     } catch (err) {
         console.error(err);

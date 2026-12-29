@@ -2,9 +2,9 @@
 
 export const initials = (name) => {
   if (!name) return "?";
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
+  const words = String(name).match(/[a-zA-Z0-9]+/g) || [];
+  if (words.length === 0) return "?";
+  return words
     .map((w) => w[0])
     .join("")
     .slice(0, 3)
@@ -63,20 +63,6 @@ export const fileToDataUrl = (file) => {
     reader.onerror = (err) => reject(err);
     reader.readAsDataURL(file);
   });
-};
-
-// Format city and country without duplicate values (e.g. "Chennai, Chennai" -> "Chennai")
-export const formatLocation = (city, country) => {
-  const c = String(city || "").trim();
-  const cntry = String(country || "").trim();
-
-  if (c && cntry) {
-    if (c.toLowerCase() === cntry.toLowerCase()) return c;
-    if (cntry.toLowerCase().startsWith(c.toLowerCase())) return cntry;
-    if (c.toLowerCase().endsWith(cntry.toLowerCase())) return c;
-    return `${c}, ${cntry}`;
-  }
-  return c || cntry || "";
 };
 
 // Extract 4-digit calendar year from an edition
@@ -159,4 +145,71 @@ export const sortErasByLatest = (eras = [], eraMaxYearMap) => {
     }
     return eras.indexOf(b) - eras.indexOf(a);
   });
+};
+
+// Parse standard, conference_final, and split_leagues outcomes uniformly
+export const parseEditionOutcomes = (edition) => {
+  if (!edition) {
+    return {
+      editionFormat: "standard",
+      branches: [],
+      winners: [],
+      runnersUp: [],
+      branchSummaries: [],
+      otherParticipants: [],
+    };
+  }
+
+  const editionFormat = edition.editionFormat || "standard";
+  const list = Array.isArray(edition.teams) ? edition.teams : [];
+  const branches = Array.isArray(edition.branches) ? edition.branches.filter(Boolean) : [];
+
+  const winners = list.filter(
+    (t) => t.position === 1 || (edition.shared && t.position === 2)
+  );
+  const runnersUp = edition.shared ? [] : list.filter((t) => t.position === 2);
+
+  const branchNames =
+    branches.length > 0
+      ? branches
+      : [...new Set(list.map((t) => t.branch).filter(Boolean))];
+
+  const branchSummaries = branchNames.map((bName) => {
+    const inBranch = list.filter((t) => t.branch === bName);
+    const branchWinner = inBranch.find((t) => t.branchPosition === 1) || null;
+    const branchRunnerUp = inBranch.find((t) => t.branchPosition === 2) || null;
+    return {
+      name: bName,
+      winner: branchWinner,
+      runnerUp: branchRunnerUp,
+    };
+  });
+
+  const reservedIds = new Set();
+  list.forEach((t) => {
+    if (t.position === 1 || t.position === 2 || t.branchPosition === 1 || t.branchPosition === 2) {
+      const tid = String(t.team?._id || t.team || "");
+      if (tid) reservedIds.add(tid);
+    }
+  });
+
+  const otherParticipants = list
+    .filter((t) => {
+      const tid = String(t.team?._id || t.team || "");
+      return tid && !reservedIds.has(tid);
+    })
+    .sort((a, b) =>
+      String(a.team?.name || "").localeCompare(String(b.team?.name || ""), undefined, {
+        sensitivity: "base",
+      })
+    );
+
+  return {
+    editionFormat,
+    branches: branchNames,
+    winners,
+    runnersUp,
+    branchSummaries,
+    otherParticipants,
+  };
 };

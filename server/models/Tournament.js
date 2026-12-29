@@ -22,6 +22,16 @@ const tournamentSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    hasBranches: {
+      type: Boolean,
+      default: false,
+    },
+    branchPresets: [
+      {
+        label: { type: String, trim: true },
+        branches: [{ type: String, trim: true }],
+      },
+    ],
   },
   { timestamps: true }
 );

@@ -1,10 +1,9 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Trophy, ArrowUpRight, MapPin, Globe, Layers } from "lucide-react";
+import { Edit2, Trophy, ArrowUpRight, Globe, Layers } from "lucide-react";
 import Logo from "./Logo";
 import { useSports } from "../context/SportsContext";
 import { useOverlayClose, useEscapeClose } from "../hooks/useOverlayClose";
-import { formatLocation } from "../utils/helpers";
 
 /**
  * Atmospheric Showcase Modal for a Team (matches CompetitionQuickModal UX)
@@ -18,7 +17,6 @@ export default function TeamQuickModal({ team, onClose }) {
 
   if (!team) return null;
 
-  const locationText = formatLocation(team.city, team.country);
   const titles = team.totalTitles || 0;
   const rus = team.totalRus || 0;
   const participations = team.totalParts || 0;
@@ -104,14 +102,9 @@ export default function TeamQuickModal({ team, onClose }) {
             </div>
           </div>
 
-          {/* Location & Group Metadata */}
-          {(locationText || team.groupName || erasCount > 1) && (
+          {/* Group Metadata */}
+          {(team.groupName || team.groupIdentifier || erasCount > 1) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {locationText && (
-                <span className="studio-pill cyan">
-                  <MapPin size={11} /> {locationText}
-                </span>
-              )}
               {(team.groupName || team.groupIdentifier) && (
                 <span className="studio-pill gold">
                   <Globe size={11} /> {team.groupName || team.groupIdentifier}

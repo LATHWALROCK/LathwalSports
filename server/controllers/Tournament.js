@@ -3,9 +3,33 @@ const League = require("../models/League");
 const Team = require("../models/Team");
 const cloudinary = require("cloudinary").v2;
 
+const parseBranchPresets = (raw) => {
+    if (!raw) return [];
+    let list = raw;
+    if (typeof raw === "string") {
+        try {
+            list = JSON.parse(raw);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(list)) return [];
+    return list
+        .map((item) => {
+            if (!item || typeof item !== "object") return null;
+            const cleanBranches = Array.isArray(item.branches)
+                ? item.branches.map((b) => String(b || "").trim()).filter(Boolean)
+                : [];
+            if (cleanBranches.length < 2) return null;
+            const label = String(item.label || cleanBranches.join(" / ")).trim();
+            return { label, branches: cleanBranches };
+        })
+        .filter(Boolean);
+};
+
 exports.createTournament = async (req, res) => {
     try {
-        const { name, sport, type } = req.body;
+        const { name, sport, type, hasBranches, branchPresets } = req.body;
         const file = req.files?.image;
         if (!file) {
             return res.status(400).json({
@@ -24,11 +48,16 @@ exports.createTournament = async (req, res) => {
                 message: "All fields are required",
             });
         }
+        const hasBranchesFlag = hasBranches === "true" || hasBranches === true;
+        const parsedPresets = hasBranchesFlag ? parseBranchPresets(branchPresets) : [];
+
         const tournament = await Tournament.create({
             name,
             sport,
             type,
-            imageUrl
+            imageUrl,
+            hasBranches: hasBranchesFlag,
+            branchPresets: parsedPresets,
         });
 
         return res.status(200).json({
@@ -123,7 +152,7 @@ exports.getTournamentBySport = async (req, res) => {
 
 exports.updateTournament = async (req, res) => {
     try {
-        const { _id, name, sport, type } = req.body;
+        const { _id, name, sport, type, hasBranches, branchPresets } = req.body;
         const file = req.files?.image;
 
         if (!_id || !name || !sport || !type) {
@@ -149,6 +178,18 @@ exports.updateTournament = async (req, res) => {
             sport,
             type
         };
+
+        if (hasBranches !== undefined) {
+            const hasBranchesFlag = hasBranches === "true" || hasBranches === true;
+            updateData.hasBranches = hasBranchesFlag;
+            if (!hasBranchesFlag) {
+                updateData.branchPresets = [];
+            } else if (branchPresets !== undefined) {
+                updateData.branchPresets = parseBranchPresets(branchPresets);
+            }
+        } else if (branchPresets !== undefined) {
+            updateData.branchPresets = parseBranchPresets(branchPresets);
+        }
 
         // Handle image upload if provided
         if (file) {

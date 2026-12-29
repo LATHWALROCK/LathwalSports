@@ -21,16 +21,6 @@ const teamSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    city: {
-      type: String,
-      required: false,
-      trim: true,
-    },
-    country: {
-      type: String,
-      required: false,
-      trim: true,
-    },
     sport: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "sport",

@@ -321,13 +321,20 @@ export default function Home() {
           <div className="cards-grid">
             {latestEditions.map((edition) => {
               const tour = edition.tournament;
-              const winPos = edition.teams?.find((t) => t.position === 1);
-              const winTeam = winPos?.team && typeof winPos.team === "object" ? winPos.team : null;
+              const winSlots = (edition.teams || []).filter(
+                (t) =>
+                  (t.position === 1 || (edition.shared && t.position === 2)) &&
+                  t.team &&
+                  typeof t.team === "object"
+              );
               const logoUrl = edition.leagueImageUrl || tour?.imageUrl;
               const posterIdx = hashTitle(tour?.name || edition.name);
               const seasonLabel = edition.season || edition.year;
+              const winnerSummary = winSlots
+                .map((s) => (s.branch && edition.editionFormat === "split_leagues" ? `${s.branch}: ${s.team.name}` : s.team.name))
+                .join(" · ");
               const titleText = `${seasonLabel} ${tour?.name || edition.name}${
-                winTeam ? ` · Winner: ${winTeam.name}` : ""
+                winnerSummary ? ` · ${winnerSummary}` : ""
               }`;
 
               return (
@@ -361,14 +368,17 @@ export default function Home() {
                     )}
                   </div>
 
-                  {winTeam && (
-                    <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 pointer-events-none flex">
-                      <Logo
-                        url={winTeam.imageUrl}
-                        label={winTeam.name}
-                        size="compact"
-                        className="!border-2 !border-[#0f0f13] !shadow-[0_6px_14px_rgba(0,0,0,0.55)]"
-                      />
+                  {winSlots.length > 0 && (
+                    <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 pointer-events-none flex items-center gap-1">
+                      {winSlots.slice(0, 2).map((s) => (
+                        <Logo
+                          key={s.team._id}
+                          url={s.team.imageUrl}
+                          label={s.team.name}
+                          size="compact"
+                          className="!border-2 !border-[#0f0f13] !shadow-[0_6px_14px_rgba(0,0,0,0.55)]"
+                        />
+                      ))}
                     </div>
                   )}
 

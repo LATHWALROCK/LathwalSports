@@ -235,12 +235,14 @@ export default function Picklist({
   };
 
   const getInitials = (text) => {
-    const clean = (text || "?").replace(/^[^a-zA-Z0-9]+/, "").trim();
-    const parts = clean.split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
+    const words = String(text || "").match(/[a-zA-Z0-9]+/g) || [];
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
     }
-    return clean.slice(0, 2).toUpperCase();
+    if (words.length === 1) {
+      return words[0].slice(0, 2).toUpperCase();
+    }
+    return "?";
   };
 
   const popoverNode =

@@ -5,7 +5,6 @@ import Logo from "../components/Logo";
 import Skeleton from "../components/Skeleton";
 import { Trophy, Edit2, Plus, ArrowLeft, Layers, Globe, Award } from "lucide-react";
 import {
-  formatLocation,
   extractEditionYear,
   buildEraMaxYearMap,
   sortErasByLatest,
@@ -168,8 +167,6 @@ export default function TeamDetail() {
     .slice()
     .sort((a, b) => extractEditionYear(b) - extractEditionYear(a))[0];
 
-  const locationDisplay = formatLocation(currentVersion.city, currentVersion.country);
-
   return (
     <div className="space-y-8">
       <button
@@ -221,7 +218,6 @@ export default function TeamDetail() {
                 <span className="studio-pill">
                   {currentVersion.type === "National" ? "National Team" : "Club / League"}
                 </span>
-                {locationDisplay && <span className="studio-pill cyan">{locationDisplay}</span>}
                 {currentGroupId && <span className="studio-pill gold">{currentGroupName}</span>}
               </div>
 
@@ -330,8 +326,6 @@ export default function TeamDetail() {
                     teamIdentifier: currentVersion.teamIdentifier || teamIdentifier,
                     name: currentVersion.name,
                     type: currentVersion.type,
-                    country: currentVersion.country,
-                    city: currentVersion.city,
                     groupIdentifier: currentVersion.groupIdentifier,
                     groupName: currentVersion.groupName,
                     isCurrent: false,
@@ -359,7 +353,6 @@ export default function TeamDetail() {
                   (t) => (t.team?._id || t.team) === era._id && (t.position === 1 || (l.shared && t.position === 2))
                 )
               );
-              const eraLoc = formatLocation(era.city, era.country);
 
               return (
                 <div
@@ -395,9 +388,6 @@ export default function TeamDetail() {
                       <b className="block text-sm font-bold text-[var(--text)] truncate" title={era.name}>
                         {era.name}
                       </b>
-                      {eraLoc && (
-                        <span className="text-xs text-[var(--text-muted)] block truncate">{eraLoc}</span>
-                      )}
                       {eraWins.length > 0 && (
                         <span className="text-xs font-semibold text-[#fbbf24] tabular-nums mt-0.5 block">
                           {eraWins.length} {eraWins.length === 1 ? "Title" : "Titles"}
@@ -438,7 +428,6 @@ export default function TeamDetail() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {groupTeams.map((member) => {
               const isOpenTeam = String(member.teamIdentifier || member._id) === currentTeamKey;
-              const loc = formatLocation(member.city, member.country);
 
               return (
                 <Link
@@ -457,7 +446,6 @@ export default function TeamDetail() {
                     </span>
                     <span className="block text-xs text-[var(--text-muted)] truncate">
                       {member.sport?.name || "Sport"}
-                      {loc ? ` · ${loc}` : ""}
                     </span>
                   </div>
                   {isOpenTeam && <span className="studio-pill purple">Viewing</span>}
@@ -535,12 +523,23 @@ export default function TeamDetail() {
 
                   <div className="season-pills-list pt-2 border-t border-[var(--border)]">
                     {sortedEditions.map((ed) => {
-                      const pos = ed.teams?.find((t) => eraIds.has(t.team?._id || t.team))?.position;
+                      const slot = ed.teams?.find((t) => eraIds.has(t.team?._id || t.team));
+                      const pos = slot?.position;
                       const isWin = pos === 1 || (ed.shared && pos === 2);
                       const isRu = !ed.shared && pos === 2;
+                      const branchNote = slot?.branch
+                        ? ` · ${slot.branch}${
+                            slot.branchPosition === 1
+                              ? " Champion"
+                              : slot.branchPosition === 2
+                              ? " Runner-up"
+                              : ""
+                          }`
+                        : "";
                       return (
                         <span
                           key={ed._id}
+                          title={`${ed.season || ed.year}${branchNote}`}
                           className={`season-pill ${isWin ? "win" : isRu ? "ru" : ""}`}
                         >
                           {ed.season || ed.year}

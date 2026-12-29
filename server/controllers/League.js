@@ -1,9 +1,61 @@
 const League = require("../models/League");
 const cloudinary = require("cloudinary").v2;
 
+const ALLOWED_EDITION_FORMATS = new Set(["standard", "split_leagues", "conference_final"]);
+
+const normalizeEditionFormat = (raw) => {
+  const val = String(raw || "standard").trim();
+  return ALLOWED_EDITION_FORMATS.has(val) ? val : "standard";
+};
+
+const parseBranches = (raw) => {
+  if (!raw) return [];
+  let arr = raw;
+  if (typeof raw === "string") {
+    try {
+      arr = JSON.parse(raw);
+    } catch {
+      arr = raw.split(",");
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr.map((b) => String(b || "").trim()).filter(Boolean);
+};
+
+const parseTeamsFromBody = (body) => {
+  const teams = [];
+  const teamKeys = Object.keys(body).filter((key) => key.startsWith("teams["));
+  if (teamKeys.length === 0) return { teams };
+
+  const indexes = [...new Set(teamKeys.map((k) => k.match(/teams\[(\d+)\]/)?.[1]).filter(Boolean))];
+  for (const idx of indexes) {
+    const teamId = body[`teams[${idx}][team]`];
+    const position = body[`teams[${idx}][position]`];
+    const branch = body[`teams[${idx}][branch]`];
+    const branchPosition = body[`teams[${idx}][branchPosition]`];
+
+    if (!teamId) {
+      return { error: `Missing team reference at index ${idx}` };
+    }
+
+    const teamObj = { team: teamId };
+    if (position !== undefined && position !== null && position !== "") {
+      teamObj.position = Number(position);
+    }
+    if (branch !== undefined && branch !== null && String(branch).trim() !== "") {
+      teamObj.branch = String(branch).trim();
+    }
+    if (branchPosition !== undefined && branchPosition !== null && branchPosition !== "") {
+      teamObj.branchPosition = Number(branchPosition);
+    }
+    teams.push(teamObj);
+  }
+  return { teams };
+};
+
 exports.createLeague = async (req, res) => {
   try {
-    let { name, year, season, sport, tournament, shared } = req.body;
+    let { name, year, season, sport, tournament, shared, editionFormat, branches } = req.body;
 
     if (!season && year) {
       season = String(year);
@@ -47,36 +99,16 @@ exports.createLeague = async (req, res) => {
     }
 
     // handle teams from req.body (optional - can be empty)
-    const teams = [];
-    const teamKeys = Object.keys(req.body).filter((key) =>
-      key.startsWith("teams[")
-    );
-
-    // Only process teams if team keys exist
-    if (teamKeys.length > 0) {
-      // extract unique indexes
-      const indexes = [
-        ...new Set(teamKeys.map((k) => k.match(/teams\[(\d+)\]/)[1])),
-      ];
-
-      for (let idx of indexes) {
-        const teamId = req.body[`teams[${idx}][team]`];
-        const position = req.body[`teams[${idx}][position]`];
-
-        if (!teamId) {
-          return res.status(400).json({
-            success: false,
-            message: `Missing team reference at index ${idx}`,
-          });
-        }
-
-        const teamObj = { team: teamId };
-        if (position !== undefined && position !== null && position !== "") {
-          teamObj.position = Number(position);
-        }
-        teams.push(teamObj);
-      }
+    const { teams, error: teamsErr } = parseTeamsFromBody(req.body);
+    if (teamsErr) {
+      return res.status(400).json({
+        success: false,
+        message: teamsErr,
+      });
     }
+
+    const cleanFormat = normalizeEditionFormat(editionFormat);
+    const cleanBranches = cleanFormat === "standard" ? [] : parseBranches(branches);
 
     // save league
     const league = await League.create({
@@ -88,6 +120,8 @@ exports.createLeague = async (req, res) => {
       leagueImageUrl,
       teams,
       shared: shared === "true" || shared === true,
+      editionFormat: cleanFormat,
+      branches: cleanBranches,
     });
 
     return res.status(201).json({
@@ -167,7 +201,7 @@ exports.deleteLeague = async (req, res) => {
 
 exports.updateLeague = async (req, res) => {
   try {
-    let { _id, name, year, season, sport, tournament, shared } = req.body;
+    let { _id, name, year, season, sport, tournament, shared, editionFormat, branches } = req.body;
 
     if (!season && year) {
       season = String(year);
@@ -189,36 +223,16 @@ exports.updateLeague = async (req, res) => {
     }
 
     // Handle teams from req.body (optional - can be empty)
-    const teams = [];
-    const teamKeys = Object.keys(req.body).filter((key) =>
-      key.startsWith("teams[")
-    );
-
-    // Only process teams if team keys exist
-    if (teamKeys.length > 0) {
-      // Extract unique indexes
-      const indexes = [
-        ...new Set(teamKeys.map((k) => k.match(/teams\[(\d+)\]/)[1])),
-      ];
-
-      for (let idx of indexes) {
-        const teamId = req.body[`teams[${idx}][team]`];
-        const position = req.body[`teams[${idx}][position]`];
-
-        if (!teamId) {
-          return res.status(400).json({
-            success: false,
-            message: `Missing team reference at index ${idx}`,
-          });
-        }
-
-        const teamObj = { team: teamId };
-        if (position !== undefined && position !== null && position !== "") {
-          teamObj.position = Number(position);
-        }
-        teams.push(teamObj);
-      }
+    const { teams, error: teamsErr } = parseTeamsFromBody(req.body);
+    if (teamsErr) {
+      return res.status(400).json({
+        success: false,
+        message: teamsErr,
+      });
     }
+
+    const cleanFormat = normalizeEditionFormat(editionFormat);
+    const cleanBranches = cleanFormat === "standard" ? [] : parseBranches(branches);
 
     // Prepare update data
     const updateData = {
@@ -229,6 +243,8 @@ exports.updateLeague = async (req, res) => {
       tournament,
       teams,
       shared: shared === "true" || shared === true,
+      editionFormat: cleanFormat,
+      branches: cleanBranches,
     };
 
     // Handle image upload if provided
