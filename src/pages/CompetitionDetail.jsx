@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { useSports } from "../context/SportsContext";
@@ -36,6 +36,7 @@ export default function CompetitionDetail() {
   } = useSports();
 
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [superBowlOnly, setSuperBowlOnly] = useState(false);
   const [teamsOpen, setTeamsOpen] = useState(false);
   const [addExistingOpen, setAddExistingOpen] = useState(false);
   const [selectedExistingTeamId, setSelectedExistingTeamId] = useState("");
@@ -61,6 +62,23 @@ export default function CompetitionDetail() {
       .filter((l) => (l.tournament?._id || l.tournament) === id)
       .sort((a, b) => extractEditionYear(b) - extractEditionYear(a));
   }, [leagues, id]);
+
+  useEffect(() => {
+    setSuperBowlOnly(false);
+  }, [id]);
+
+  const superBowlEditions = useMemo(
+    () => compEditions.filter((e) => e.editionFormat === "conference_final"),
+    [compEditions]
+  );
+  const hasConferenceEditions = superBowlEditions.length > 0;
+  const isNflTournament = /nfl|national football league/i.test(tournament?.name || "");
+  const conferenceToggleLabel = isNflTournament ? "Super Bowls" : "Conference Era";
+
+  const summaryEditions = useMemo(
+    () => (superBowlOnly && hasConferenceEditions ? superBowlEditions : compEditions),
+    [superBowlOnly, hasConferenceEditions, superBowlEditions, compEditions]
+  );
 
   const resolveTeam = useCallback(
     (tm) => {
@@ -132,7 +150,7 @@ export default function CompetitionDetail() {
       if (repIsBetter) entry.team = repTeam;
     };
 
-    compEditions.forEach((edition) => {
+    summaryEditions.forEach((edition) => {
       const yrLabel = edition.season || edition.year;
       const winSlots = (edition.teams || []).filter(
         (t) => t.position === 1 || (edition.shared && t.position === 2)
@@ -207,11 +225,11 @@ export default function CompetitionDetail() {
       if (diffRu !== 0) return diffRu;
       return (a.team.name || "").localeCompare(b.team.name || "");
     });
-  }, [compEditions, resolveTeam, getCanonicalTeam, eraMaxYearMap]);
+  }, [summaryEditions, resolveTeam, getCanonicalTeam, eraMaxYearMap]);
 
   const finalistCount = useMemo(() => {
     const finalistSet = new Set();
-    compEditions.forEach((edition) => {
+    summaryEditions.forEach((edition) => {
       (edition.teams || []).forEach((t) => {
         if (t.position === 1 || t.position === 2) {
           const tm = resolveTeam(t.team);
@@ -223,7 +241,7 @@ export default function CompetitionDetail() {
       });
     });
     return finalistSet.size;
-  }, [compEditions, resolveTeam, getCanonicalTeam]);
+  }, [summaryEditions, resolveTeam, getCanonicalTeam]);
 
   const mostSuccessfulTeam =
     summaryLeaderboard.length > 0 && summaryLeaderboard[0].wins.length > 0
@@ -540,9 +558,11 @@ export default function CompetitionDetail() {
           <div className="p-4 rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-around">
             <div className="text-center">
               <b className="block text-2xl font-bold text-[var(--text)] tabular-nums leading-none">
-                {compEditions.length}
+                {summaryEditions.length}
               </b>
-              <span className="stat-kicker mt-1.5 block">Editions</span>
+              <span className="stat-kicker mt-1.5 block">
+                {superBowlOnly && hasConferenceEditions ? conferenceToggleLabel : "Editions"}
+              </span>
             </div>
             <div className="w-px h-9 bg-[var(--border)]" />
             <div className="text-center">
@@ -556,30 +576,67 @@ export default function CompetitionDetail() {
 
         {/* Collapsible All-Time Summary (Collapsed by default) */}
         <div className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setSummaryOpen((prev) => !prev)}
-            aria-expanded={summaryOpen}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSummaryOpen((prev) => !prev)}
+              aria-expanded={summaryOpen}
+              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+            >
               <Crown size={16} className="text-[#fbbf24] shrink-0" />
               <span className="text-sm font-bold text-[var(--text)]">All-Time Summary</span>
               <span className="studio-pill tabular-nums">
                 {summaryLeaderboard.length} {summaryLeaderboard.length === 1 ? "Finalist" : "Finalists"}
               </span>
-            </div>
+            </button>
 
-            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] shrink-0">
-              <span className="hidden sm:inline font-medium">
-                {summaryOpen ? "Hide table" : "View full table"}
-              </span>
-              <ChevronDown
-                size={16}
-                className={`transition-transform duration-200 ${summaryOpen ? "rotate-180" : ""}`}
-              />
+            <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+              {hasConferenceEditions && (
+                <div className="inline-flex items-center bg-[var(--surface2)] border border-[var(--border)] rounded-[8px] p-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSuperBowlOnly(false)}
+                    className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                      !superBowlOnly
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--text-muted)] hover:text-white"
+                    }`}
+                  >
+                    All ({compEditions.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSuperBowlOnly(true);
+                      if (!summaryOpen) setSummaryOpen(true);
+                    }}
+                    className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                      superBowlOnly
+                        ? "bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/40"
+                        : "text-[var(--text-muted)] hover:text-white"
+                    }`}
+                  >
+                    {conferenceToggleLabel} ({superBowlEditions.length})
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSummaryOpen((prev) => !prev)}
+                aria-expanded={summaryOpen}
+                className="flex items-center gap-2 text-xs text-[var(--text-muted)] hover:text-white cursor-pointer"
+              >
+                <span className="hidden sm:inline font-medium">
+                  {summaryOpen ? "Hide table" : "View full table"}
+                </span>
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform duration-200 ${summaryOpen ? "rotate-180" : ""}`}
+                />
+              </button>
             </div>
-          </button>
+          </div>
 
           {summaryOpen && (
             <div className="border-t border-[var(--border)]">
